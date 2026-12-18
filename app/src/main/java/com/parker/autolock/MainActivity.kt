@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -282,6 +283,7 @@ private fun AutoLockTheme(content: @Composable () -> Unit) {
             onBackground = Color(0xFFF2F4EF),
             onSurface = Color(0xFFF2F4EF)
         ),
+        typography = Typography(defaultFontFamily = FontFamily.SansSerif),
         content = content
     )
 }
@@ -406,7 +408,11 @@ private fun AutoLockThemeContent(
     Scaffold(
         containerColor = Color(0xFF000000),
         bottomBar = {
-            NavigationBar(containerColor = Color(0xFF090D0A)) {
+            NavigationBar(
+                modifier = Modifier.height(64.dp),
+                containerColor = Color(0xFF090D0A),
+                tonalElevation = 0.dp
+            ) {
                 listOf("Home", "Insights", "Activity", "Unlock", "Settings").forEach { tab ->
                     NavigationBarItem(
                         selected = selectedTab == tab,
@@ -421,8 +427,8 @@ private fun AutoLockThemeContent(
                             }
                             Icon(icon, contentDescription = tab)
                         },
-                        label = { Text(tab) },
-                        alwaysShowLabel = true
+                        label = { Text(tab, fontSize = 10.sp, fontWeight = FontWeight.Medium) },
+                        alwaysShowLabel = false
                     )
                 }
             }
@@ -553,11 +559,10 @@ private fun HomeDashboard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("AUTOLOCK", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Text("Your time. Your rules.", fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Text("Stay intentional with your screen time.", color = Color(0xFFADB5AA), fontSize = 13.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("AutoLock", fontSize = 27.sp, fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.5).sp)
+                Text("App protection", color = Color(0xFFADB5AA), fontSize = 12.sp)
             }
             Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF10251B)) {
                 Box(Modifier.padding(13.dp)) {
@@ -572,7 +577,7 @@ private fun HomeDashboard(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF102018)),
             shape = RoundedCornerShape(26.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(shape = RoundedCornerShape(50), color = if (monitoring) Color(0xFF17452F) else Color(0xFF49351B)) {
                         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -587,20 +592,18 @@ private fun HomeDashboard(
                 }
                 Text(
                     when {
-                        !monitoring -> "Protection needs attention"
-                        !usageAccess -> "Monitoring is active"
-                        else -> "Your protection is active"
+                        !monitoring -> "Protection is off"
+                        !usageAccess -> "Almost ready"
+                        else -> "Protection is active"
                     },
-                    fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White
+                    fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White
                 )
-                Text(
-                    when {
-                        !monitoring -> "Enable AutoLock in Android Accessibility settings to start enforcing app limits."
-                        !usageAccess -> "Grant Usage Access for more reliable usage counting and app-switch detection."
-                        else -> "Your selected apps are being monitored against their daily limits."
-                    },
-                    color = Color(0xFFB7C4BA), fontSize = 13.sp, lineHeight = 19.sp
-                )
+                if (!monitoring || !usageAccess) {
+                    Text(
+                        if (!monitoring) "Enable Accessibility to start." else "Grant Usage Access for accurate tracking.",
+                        color = Color(0xFFB7C4BA), fontSize = 12.sp
+                    )
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     DashboardStat(selectedApps.size.toString(), "PROTECTED APPS", Modifier.weight(1f))
                     DashboardStat(lockedCount.toString(), "CURRENTLY LOCKED", Modifier.weight(1f))
@@ -616,8 +619,7 @@ private fun HomeDashboard(
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Protected apps", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("Manage limits and lock apps whenever needed.", color = Color(0xFFADB5AA), fontSize = 12.sp)
+                Text("Protected apps", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             }
             TextButton(onClick = onPickApps) { Text("＋ Add apps") }
         }
@@ -662,9 +664,7 @@ private fun HomeDashboard(
         if (message.isNotBlank()) {
             Text(message, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
         }
-        Text("Usage history stays on this device. AutoLock does not read your messages or send usage data to a server.",
-            color = Color(0xFF899187), fontSize = 11.sp, lineHeight = 16.sp)
-        Text("AutoLock · Multi-app protection", color = Color(0xFF737D74), fontSize = 10.sp)
+ 
     }
 }
 

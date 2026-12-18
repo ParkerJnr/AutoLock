@@ -1,10 +1,12 @@
 package com.parker.autolock
 
+import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
 import android.provider.Settings
+import android.os.Process
 import android.text.TextUtils
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -60,6 +62,7 @@ class MainActivity : ComponentActivity() {
             AutoLockTheme {
                 var protectedPackages by remember { mutableStateOf(UsageStore.protectedApps(this)) }
                 var monitoring by remember { mutableStateOf(isMonitoringEnabled()) }
+                var usageAccess by remember { mutableStateOf(isUsageAccessEnabled()) }
                 var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
                 var message by remember { mutableStateOf("") }
                 var pickerOpen by remember { mutableStateOf(false) }
@@ -71,6 +74,7 @@ class MainActivity : ComponentActivity() {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_RESUME) {
                             monitoring = isMonitoringEnabled()
+                            usageAccess = isUsageAccessEnabled()
                             protectedPackages = UsageStore.protectedApps(this@MainActivity)
                             refresh++
                         }
@@ -89,12 +93,14 @@ class MainActivity : ComponentActivity() {
                     apps = apps,
                     protectedPackages = protectedPackages,
                     monitoring = monitoring,
+                    usageAccess = usageAccess,
                     hasQr = UsageStore.hasQrKey(this),
                     qrBitmap = qrBitmap,
                     message = message,
                     refresh = refresh,
                     onPickApps = { pickerOpen = true },
                     onMonitoring = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                    onUsageAccess = { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
                     onCreateQr = {
                         qrBitmap = createQrBitmap(UsageStore.createNewQrKey(this))
                         message = "Universal key created. It unlocks every protected app and replaces the previous key."
@@ -146,6 +152,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun isUsageAccessEnabled(): Boolean {
+        val appOps = getSystemService(APP_OPS_SERVICE) as AppOpsManager
+        return try {
+            appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), packageName) == AppOpsManager.MODE_ALLOWED
+        } catch (_: Exception) { false }
     }
 
     private fun loadLaunchableApps(): List<InstalledApp> {
@@ -230,12 +243,14 @@ private fun AutoLockThemeContent(
     apps: List<InstalledApp>,
     protectedPackages: Set<String>,
     monitoring: Boolean,
+    usageAccess: Boolean,
     hasQr: Boolean,
     qrBitmap: Bitmap?,
     message: String,
     refresh: Int,
     onPickApps: () -> Unit,
     onMonitoring: () -> Unit,
+    onUsageAccess: () -> Unit,
     onCreateQr: () -> Unit,
     onPrintQr: () -> Unit,
     onScanQr: () -> Unit,
@@ -285,6 +300,16 @@ private fun AutoLockThemeContent(
                     )
                     OutlinedButton(onClick = onMonitoring, modifier = Modifier.fillMaxWidth()) {
                         Text(if (monitoring) "Open accessibility settings" else "Enable AutoLock monitoring")
+                    }
+                    Text(
+                        if (usageAccess) "Precise usage access is enabled. AutoLock can follow foreground app changes more reliably."
+                        else "For more reliable counting, grant Usage Access. This helps AutoLock detect app switches and recover when temporary system windows appear.",
+                        color = if (usageAccess) MaterialTheme.colorScheme.primary else Color(0xFFADB5AA),
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp
+                    )
+                    OutlinedButton(onClick = onUsageAccess, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (usageAccess) "Manage Usage Access" else "Grant Usage Access for accurate counting")
                     }
                 }
             }
@@ -340,6 +365,7 @@ private fun ProtectedAppCard(app: InstalledApp, onSave: (Int) -> Unit, onLock: (
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(app.label, fontWeight = FontWeight.Bold)
+                    val used = UsageStore.appUsedMillis(context, app.packageName)
                     Text(
                         when {
                             manuallyLocked -> "Locked manually"
@@ -349,6 +375,7 @@ private fun ProtectedAppCard(app: InstalledApp, onSave: (Int) -> Unit, onLock: (
                         color = if (manuallyLocked || timedOut) Color(0xFFFFB4AB) else Color(0xFFB8F36B),
                         fontSize = 12.sp
                     )
+                    Text("Used today: ${UsageStore.formatDuration(used)}", color = Color(0xFFADB5AA), fontSize = 11.sp)
                 }
                 Icon(Icons.Outlined.Security, contentDescription = "Protected app")
             }

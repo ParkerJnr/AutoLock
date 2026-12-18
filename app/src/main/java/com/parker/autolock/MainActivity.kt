@@ -353,11 +353,13 @@ private fun AutoLockThemeContent(
 
     LaunchedEffect(selectedTab, refresh) {
         if (selectedTab == "Activity") {
-            activityItems = runCatching {
+            runCatching {
                 val analytics = AnalyticsStore.getInstance(context)
-                activityItems = analytics.recentActivity(200)
-                usageSessions = analytics.recentSessions(200)
-            }.onFailure { }.getOrDefault(Unit)
+                val loadedEvents = analytics.recentActivity(200)
+                val loadedSessions = analytics.recentSessions(200)
+                activityItems = loadedEvents
+                usageSessions = loadedSessions
+            }
         }
     }
 

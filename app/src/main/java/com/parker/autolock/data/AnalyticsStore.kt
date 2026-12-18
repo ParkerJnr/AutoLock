@@ -61,19 +61,20 @@ class AnalyticsStore private constructor(context: Context) {
         val safeDuration = durationMillis.coerceAtLeast(0L)
         if (safeDuration == 0L) return
         scope.launch {
-            var segmentEnd = endedAtMillis
-            var remaining = safeDuration
-            while (remaining > 0L) {
-                val endCalendar = Calendar.getInstance().apply { timeInMillis = segmentEnd }
-                val startOfDay = (endCalendar.clone() as Calendar).apply {
+            val overallStart = endedAtMillis - safeDuration
+            var segmentStart = overallStart
+            while (segmentStart < endedAtMillis) {
+                val calendar = Calendar.getInstance().apply { timeInMillis = segmentStart }
+                val nextMidnight = (calendar.clone() as Calendar).apply {
                     set(Calendar.HOUR_OF_DAY, 0)
                     set(Calendar.MINUTE, 0)
                     set(Calendar.SECOND, 0)
                     set(Calendar.MILLISECOND, 0)
+                    add(Calendar.DAY_OF_MONTH, 1)
                 }.timeInMillis
-                val segmentDuration = minOf(remaining, segmentEnd - startOfDay)
+                val segmentEnd = minOf(endedAtMillis, nextMidnight)
+                val segmentDuration = segmentEnd - segmentStart
                 if (segmentDuration <= 0L) break
-                val segmentStart = segmentEnd - segmentDuration
                 dao.insertUsageSession(
                     UsageSessionEntity(
                         packageName = packageName,
@@ -83,8 +84,7 @@ class AnalyticsStore private constructor(context: Context) {
                         localDate = localDate(segmentStart)
                     )
                 )
-                remaining -= segmentDuration
-                segmentEnd = segmentStart
+                segmentStart = segmentEnd
             }
         }
     }

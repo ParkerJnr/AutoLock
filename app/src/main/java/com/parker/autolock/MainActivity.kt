@@ -274,7 +274,7 @@ class MainActivity : ComponentActivity() {
 private fun AutoLockTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Color(0xFFB8F36B),
+            primary = Color(0xFF43D995),
             background = Color(0xFF090B09),
             surface = Color(0xFF151915),
             onBackground = Color(0xFFF2F4EF),
@@ -459,23 +459,165 @@ private fun AutoLockThemeContent(
                 onOpenUsageAccess = onUsageAccess,
                 modifier = Modifier.padding(innerPadding)
             )
-            else -> Surface(Modifier.fillMaxSize().padding(innerPadding), color = Color(0xFF000000)) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            else -> HomeDashboard(
+                modifier = Modifier.padding(innerPadding),
+                selectedApps = selectedApps,
+                monitoring = monitoring,
+                usageAccess = usageAccess,
+                updateInfo = updateInfo,
+                updateCheckMessage = updateCheckMessage,
+                updateProgress = updateProgress,
+                updateDownloading = updateDownloading,
+                updateDownloadComplete = updateDownloadComplete,
+                updateDownloadFailed = updateDownloadFailed,
+                message = message,
+                onPickApps = onPickApps,
+                onMonitoring = onMonitoring,
+                onUsageAccess = onUsageAccess,
+                onDownloadUpdate = onDownloadUpdate,
+                onInstallUpdate = onInstallUpdate,
+                onSaveLimit = onSaveLimit,
+                onLockNow = onLockNow,
+                onRemoveApp = { app -> onToggleApp(app, false) }
+            )
+        }
+    }
+}
+
+
+@Composable
+private fun HomeDashboard(
+    modifier: Modifier = Modifier,
+    selectedApps: List<InstalledApp>,
+    monitoring: Boolean,
+    usageAccess: Boolean,
+    updateInfo: UpdateInfo?,
+    updateCheckMessage: String,
+    updateProgress: Int,
+    updateDownloading: Boolean,
+    updateDownloadComplete: Boolean,
+    updateDownloadFailed: Boolean,
+    message: String,
+    onPickApps: () -> Unit,
+    onMonitoring: () -> Unit,
+    onUsageAccess: () -> Unit,
+    onDownloadUpdate: () -> Unit,
+    onInstallUpdate: () -> Unit,
+    onSaveLimit: (String, Int) -> Unit,
+    onLockNow: (String) -> Unit,
+    onRemoveApp: (InstalledApp) -> Unit
+) {
+    val context = LocalContext.current
+    val lockedCount = selectedApps.count {
+        UsageStore.isManuallyLocked(context, it.packageName) ||
+            UsageStore.appRemainingMillis(context, it.packageName) <= 0L
+    }
+    val statusColor = if (monitoring && usageAccess) MaterialTheme.colorScheme.primary else Color(0xFFFFC36B)
+
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text("AUTOLOCK", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                    Text("Your time. Your rules.", fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                }
-                Surface(shape = RoundedCornerShape(15.dp), color = MaterialTheme.colorScheme.surface) {
-                    Box(Modifier.padding(12.dp)) {
-                        Icon(Icons.Outlined.Security, contentDescription = "AutoLock security")
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("AUTOLOCK", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text("Your time. Your rules.", fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("Stay intentional with your screen time.", color = Color(0xFFADB5AA), fontSize = 13.sp)
+            }
+            Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF10251B)) {
+                Box(Modifier.padding(13.dp)) {
+                    Icon(Icons.Outlined.Security, contentDescription = "AutoLock protection",
+                        tint = MaterialTheme.colorScheme.primary)
                 }
             }
+        }
 
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF102018)),
+            shape = RoundedCornerShape(26.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(shape = RoundedCornerShape(50), color = if (monitoring) Color(0xFF17452F) else Color(0xFF49351B)) {
+                        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(7.dp).background(statusColor, RoundedCornerShape(50)))
+                            Text(if (monitoring) "MONITORING ON" else "MONITORING OFF",
+                                color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Icon(Icons.Outlined.Security, contentDescription = null, tint = statusColor)
+                }
+                Text(
+                    when {
+                        !monitoring -> "Protection needs attention"
+                        !usageAccess -> "Monitoring is active"
+                        else -> "Your protection is active"
+                    },
+                    fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White
+                )
+                Text(
+                    when {
+                        !monitoring -> "Enable AutoLock in Android Accessibility settings to start enforcing app limits."
+                        !usageAccess -> "Grant Usage Access for more reliable usage counting and app-switch detection."
+                        else -> "Your selected apps are being monitored against their daily limits."
+                    },
+                    color = Color(0xFFB7C4BA), fontSize = 13.sp, lineHeight = 19.sp
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DashboardStat(selectedApps.size.toString(), "PROTECTED APPS", Modifier.weight(1f))
+                    DashboardStat(lockedCount.toString(), "CURRENTLY LOCKED", Modifier.weight(1f))
+                }
+                if (!monitoring || !usageAccess) {
+                    Button(
+                        onClick = if (!monitoring) onMonitoring else onUsageAccess,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (!monitoring) "Enable monitoring" else "Grant Usage Access") }
+                }
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Protected apps", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Manage limits and lock apps whenever needed.", color = Color(0xFFADB5AA), fontSize = 12.sp)
+            }
+            TextButton(onClick = onPickApps) { Text("＋ Add apps") }
+        }
+
+        if (selectedApps.isEmpty()) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151B17)),
+                shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Outlined.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(30.dp))
+                    Text("Nothing protected yet", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("Choose the apps you want AutoLock to monitor. Each app gets its own daily limit.",
+                        color = Color(0xFFADB5AA), fontSize = 13.sp, lineHeight = 19.sp)
+                    Button(onClick = onPickApps, modifier = Modifier.fillMaxWidth()) { Text("Choose apps") }
+                }
+            }
+        } else {
+            selectedApps.forEach { app ->
+                ProtectedAppCard(
+                    app = app,
+                    onSave = { onSaveLimit(app.packageName, it) },
+                    onLock = { onLockNow(app.packageName) },
+                    onRemove = { onRemoveApp(app) }
+                )
+            }
+        }
+
+        if (updateInfo != null) {
             UpdateCard(
                 updateInfo = updateInfo,
                 checkMessage = updateCheckMessage,
@@ -486,48 +628,23 @@ private fun AutoLockThemeContent(
                 onDownload = onDownloadUpdate,
                 onInstall = onInstallUpdate
             )
-
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("PROTECTED APPS", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                    Text("Choose installed apps. Each app has its own daily timer; one QR key unlocks them all.", color = Color(0xFFADB5AA), fontSize = 14.sp, lineHeight = 20.sp)
-                    Button(onClick = onPickApps, modifier = Modifier.fillMaxWidth()) { Text("＋  Add or remove apps") }
-                    if (selectedApps.isEmpty()) Text("No apps selected yet.", color = Color(0xFFADB5AA))
-                    selectedApps.forEach { app ->
-                        ProtectedAppCard(
-                            app = app,
-                            onSave = { onSaveLimit(app.packageName, it) },
-                            onLock = { onLockNow(app.packageName) },
-                            onRemove = { onToggleApp(app, false) }
-                        )
-                    }
-                    Text(
-                        if (monitoring) "Accessibility monitoring is enabled." else "Monitoring is not enabled. Switch on AutoLock in Android Accessibility settings.",
-                        color = if (monitoring) MaterialTheme.colorScheme.primary else Color(0xFFADB5AA),
-                        fontSize = 13.sp
-                    )
-                    OutlinedButton(onClick = onMonitoring, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (monitoring) "Open accessibility settings" else "Enable AutoLock monitoring")
-                    }
-                    Text(
-                        if (usageAccess) "Precise usage access is enabled. AutoLock can follow foreground app changes more reliably."
-                        else "For more reliable counting, grant Usage Access. This helps AutoLock detect app switches and recover when temporary system windows appear.",
-                        color = if (usageAccess) MaterialTheme.colorScheme.primary else Color(0xFFADB5AA),
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp
-                    )
-                    OutlinedButton(onClick = onUsageAccess, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (usageAccess) "Manage Usage Access" else "Grant Usage Access for accurate counting")
-                    }
-                }
-            }
-
-            if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
-            Text("Usage is stored locally. AutoLock does not read messages or send usage data anywhere.", color = Color(0xFF899187), fontSize = 12.sp)
-            Text("AutoLock 0.3.0 · Multi-app protection", color = Color(0xFF899187), fontSize = 11.sp)
         }
-            }
+
+        if (message.isNotBlank()) {
+            Text(message, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
         }
+        Text("Usage history stays on this device. AutoLock does not read your messages or send usage data to a server.",
+            color = Color(0xFF899187), fontSize = 11.sp, lineHeight = 16.sp)
+        Text("AutoLock · Multi-app protection", color = Color(0xFF737D74), fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun DashboardStat(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier.background(Color(0xFF172D21), RoundedCornerShape(16.dp)).padding(13.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(value, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color(0xFF9DB4A3), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
     }
 }
 
@@ -636,7 +753,7 @@ private fun ProtectedAppCard(
                             timedOut -> "Daily limit reached"
                             else -> "${UsageStore.formatDuration(remaining)} remaining today"
                         },
-                        color = if (manuallyLocked || timedOut) Color(0xFFFFB4AB) else Color(0xFFB8F36B),
+                        color = if (manuallyLocked || timedOut) Color(0xFFFFB4AB) else MaterialTheme.colorScheme.primary,
                         fontSize = 12.sp
                     )
                     Text("Used today: ${UsageStore.formatDuration(used)}", color = Color(0xFFADB5AA), fontSize = 11.sp)

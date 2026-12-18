@@ -617,6 +617,7 @@ private fun ProtectedAppCard(
         mutableIntStateOf(UsageStore.appDailyLimitMinutes(context, app.packageName))
     }
     var lastHapticLimit by remember(app.packageName) { mutableIntStateOf(limit) }
+    var confirmRemove by remember(app.packageName) { mutableStateOf(false) }
     val remaining = UsageStore.appRemainingMillis(context, app.packageName)
     val used = UsageStore.appUsedMillis(context, app.packageName)
     val allowedMillis = savedLimit.toLong() * 60_000L
@@ -680,10 +681,26 @@ private fun ProtectedAppCard(
                 ) { Text("Save limit") }
                 OutlinedButton(onClick = onLock, modifier = Modifier.weight(1f)) { Text("Lock now") }
             }
-            TextButton(onClick = onRemove, modifier = Modifier.align(Alignment.End)) {
+            TextButton(onClick = { confirmRemove = true }, modifier = Modifier.align(Alignment.End)) {
                 Text("Remove protection", color = Color(0xFFFFB4AB))
             }
         }
+    }
+    if (confirmRemove) {
+        AlertDialog(
+            onDismissRequest = { confirmRemove = false },
+            title = { Text("Remove ${app.label}?") },
+            text = { Text("This app will no longer be monitored or locked by AutoLock. Its saved daily limit remains on this device.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRemove = false
+                    onRemove()
+                }) { Text("Remove protection") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmRemove = false }) { Text("Cancel") }
+            }
+        )
     }
 }
 

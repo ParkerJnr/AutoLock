@@ -1,34 +1,57 @@
 # AutoLock
 
-An Android app for user-controlled WhatsApp usage limits and printed QR-key unlocking.
+AutoLock is an Android app for setting a daily WhatsApp allowance and using a printed QR key to reset the allowance after it runs out.
 
-## Stack
-- Kotlin
-- Jetpack Compose
-- Android Accessibility Service (explicitly enabled by the user)
-- Local-only credential verification (planned)
+## Features in this build
 
-## Current status: Phase 1
-- Android Gradle project foundation
-- Dark Compose dashboard
-- Accessibility service declaration restricted to WhatsApp foreground-window events
-- No screen-content retrieval or network transmission
+- Set a daily WhatsApp allowance from 15 minutes to 8 hours.
+- Count usage while WhatsApp is the foreground app.
+- Save the allowance and usage locally on the phone.
+- Show a full-screen lock overlay when the daily allowance reaches zero.
+- Generate a QR unlock key, print it through Android's print service, and scan it with the phone camera.
+- Store only a SHA-256 hash of the QR secret; the secret is not saved in app preferences.
+- No account, server, or network connection is used by the app.
 
-## Build
-Open this repository in Android Studio and let Gradle sync. The project uses JDK 17 and Android SDK 35.
+## Android permissions and setup
 
-The Gradle wrapper is not included yet. If building from a machine with Gradle installed, run:
+AutoLock uses an Accessibility Service because ordinary Android apps cannot reliably detect another app's foreground state or display an accessibility overlay over it.
 
-```bash
-gradle wrapper --gradle-version 8.11.1
-./gradlew assembleDebug
-```
+1. Install AutoLock.
+2. Open AutoLock and choose the daily allowance.
+3. Tap **Enable AutoLock monitoring**.
+4. In Android Accessibility settings, enable AutoLock.
+5. Return to AutoLock, create a QR key, and print it.
 
-## Roadmap
-1. Project foundation
-2. Usage timer and persistent state
-3. Visible, user-controlled blocking experience
-4. Printed QR key generation and scanning
-5. Recovery and security testing
+The service listens for window changes to identify whether WhatsApp is foreground. It does not read message text, inspect screen contents, or click WhatsApp controls.
 
-AutoLock is not yet enforcing app restrictions. The current accessibility service only observes WhatsApp foreground events after the user enables it in Android Settings.
+## QR key security
+
+The printed QR is a reusable physical key. Anyone who gets a photo or copy of it can redeem it. Creating a replacement key invalidates the old key on this installation. Keep the print private. The key is stored locally as a hash; there is no cloud recovery.
+
+## Build with GitHub Actions
+
+Every push to `main` starts the **Build AutoLock APK** workflow. It builds a debug APK using Java 17 and Gradle 8.11.1, then uploads an artifact named **AutoLock-debug**.
+
+To download it on a phone:
+1. Open this repository on GitHub.
+2. Open the **Actions** tab.
+3. Select the latest **Build AutoLock APK** run and wait for it to finish.
+4. Under **Artifacts**, tap **AutoLock-debug** to download the ZIP.
+5. Open the ZIP and install `app-debug.apk`. Android may ask you to allow installs from the browser or file manager you used.
+
+You can also start a build manually from the Actions tab using **Run workflow**.
+
+## Important limitations
+
+- This is a debug build, not a Play Store release.
+- Android/OEM battery management can stop background accessibility services; test the behavior on the target phone.
+- Usage is tracked while the accessibility service is active and receiving foreground-window events. It is not a tamper-proof parental-control system.
+- A static printed QR can be copied. It is intended as a physical reminder/key, not an uncopyable security token.
+- Uninstalling AutoLock or clearing its app data removes the locally stored settings and QR verifier.
+
+## Project
+
+- Package: `com.parker.autolock`
+- Minimum Android: 8.0 (API 26)
+- Target SDK: 35
+- Kotlin + Jetpack Compose

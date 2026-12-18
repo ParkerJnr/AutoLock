@@ -372,6 +372,7 @@ private fun AutoLockThemeContent(
     var selectedTab by remember { mutableStateOf("Home") }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    var historyRefresh by remember { mutableIntStateOf(0) }
     var activityItems by remember { mutableStateOf(emptyList<com.parker.autolock.data.ActivityEventEntity>()) }
     var usageSessions by remember { mutableStateOf(emptyList<com.parker.autolock.data.UsageSessionEntity>()) }
     var activityFilter by remember { mutableStateOf("All") }
@@ -379,7 +380,7 @@ private fun AutoLockThemeContent(
     var insightsEvents by remember { mutableStateOf(emptyList<com.parker.autolock.data.ActivityEventEntity>()) }
     var insightsPeriod by remember { mutableStateOf("Today") }
 
-    LaunchedEffect(selectedTab, refresh) {
+    LaunchedEffect(selectedTab, refresh, historyRefresh) {
         if (selectedTab == "Activity") {
             runCatching {
                 val analytics = AnalyticsStore.getInstance(context)
@@ -391,7 +392,7 @@ private fun AutoLockThemeContent(
         }
     }
 
-    LaunchedEffect(selectedTab, refresh, insightsPeriod) {
+    LaunchedEffect(selectedTab, refresh, insightsPeriod, historyRefresh) {
         if (selectedTab == "Insights") {
             runCatching {
                 val (fromMillis, untilMillis) = insightPeriodBounds(insightsPeriod)
@@ -477,7 +478,7 @@ private fun AutoLockThemeContent(
                     coroutineScope.launch {
                         runCatching { AnalyticsStore.getInstance(context).clearHistory() }
                             .onSuccess {
-                                refresh = refresh + 1
+                                historyRefresh++
                                 Toast.makeText(context, "Analytics history cleared.", Toast.LENGTH_SHORT).show()
                             }
                             .onFailure {

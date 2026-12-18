@@ -23,28 +23,60 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.parker.autolock.data.ActivityEventEntity
+import com.parker.autolock.data.UsageSessionEntity
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private data class ActivityTimelineItem(
+    val key: String,
+    val timestamp: Long,
+    val title: String,
+    val packageName: String?,
+    val detail: String
+)
+
 @Composable
 internal fun ActivityScreen(
     events: List<ActivityEventEntity>,
+    sessions: List<UsageSessionEntity>,
     filter: String,
     onFilterChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val filters = listOf("All", "Usage", "Automatic locks", "Manual locks", "QR unlocks", "Monitoring")
-    val visible = events.filter { event ->
+    val eventItems = events.mapNotNull { event ->
+        val title = when (event.eventType) {
+            "AUTO_LOCK" -> "Automatic lock"
+            "MANUAL_LOCK" -> "Manual lock"
+            "QR_UNLOCK" -> "QR unlock"
+            "MONITORING_CHANGED" -> "Monitoring changed"
+            else -> null
+        } ?: return@mapNotNull null
+        ActivityTimelineItem("event-${event.id}", event.timestampMillis, title, event.packageName, event.reason)
+    }
+    val usageItems = sessions.map { session ->
+        val duration = session.durationMillis.coerceAtLeast(0L)
+        val mins = duration / 60_000L
+        val secs = (duration % 60_000L) / 1_000L
+        ActivityTimelineItem(
+            "usage-${session.id}",
+            session.startedAtMillis,
+            "Protected app usage",
+            session.packageName,
+            "Recorded ${mins}m ${secs}s"
+        )
+    }
+    val allItems = (eventItems + usageItems).filter { item ->
         when (filter) {
-            "Usage" -> event.eventType == "USAGE"
-            "Automatic locks" -> event.eventType == "AUTO_LOCK"
-            "Manual locks" -> event.eventType == "MANUAL_LOCK"
-            "QR unlocks" -> event.eventType == "QR_UNLOCK"
-            "Monitoring" -> event.eventType == "MONITORING_CHANGED"
+            "Usage" -> item.key.startsWith("usage-")
+            "Automatic locks" -> item.title == "Automatic lock"
+            "Manual locks" -> item.title == "Manual lock"
+            "QR unlocks" -> item.title == "QR unlock"
+            "Monitoring" -> item.title == "Monitoring changed"
             else -> true
         }
-    }
+    }.sortedByDescending { it.timestamp }
 
     Column(
         modifier = modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 22.dp),
@@ -53,18 +85,14 @@ internal fun ActivityScreen(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("YOUR HISTORY", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
             Text("Activity", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text("A local timeline of protection events recorded by AutoLock.", color = Color(0xFFADB5AA), fontSize = 13.sp)
+            Text("A local timeline of protected usage and security events.", color = Color(0xFFADB5AA), fontSize = 13.sp)
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(filters) { item ->
-                FilterChip(
-                    selected = filter == item,
-                    onClick = { onFilterChange(item) },
-                    label = { Text(item) }
-                )
+                FilterChip(selected = filter == item, onClick = { onFilterChange(item) }, label = { Text(item) })
             }
         }
-        if (visible.isEmpty()) {
+        if (allItems.isEmpty()) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF111713)),
                 shape = RoundedCornerShape(22.dp),
@@ -80,21 +108,10 @@ internal fun ActivityScreen(
                 }
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(visible, key = { it.id }) { event ->
-                    val title = when (event.eventType) {
-                        "AUTO_LOCK" -> "Automatic lock"
-                        "MANUAL_LOCK" -> "Manual lock"
-                        "QR_UNLOCK" -> "QR unlock"
-                        "MONITORING_CHANGED" -> "Monitoring changed"
-                        "USAGE" -> "App usage"
-                        else -> event.eventType.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
-                    }
-                    val time = remember(event.timestampMillis) {
-                        SimpleDateFormat("MMM d · h:mm a", Locale.getDefault()).format(Date(event.timestampMillis))
+            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(allItems, key = { it.key }) { item ->
+                    val time = remember(item.timestamp) {
+                        SimpleDateFormat("MMM d · h:mm a", Locale.getDefault()).format(Date(item.timestamp))
                     }
                     Card(
                         colors = CardDefaults.cardColors(containerColor = Color(0xFF111713)),
@@ -103,14 +120,14 @@ internal fun ActivityScreen(
                     ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold)
                                 Text(time, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
                             }
-                            if (!event.packageName.isNullOrBlank()) {
-                                Text(event.packageName, color = Color(0xFFD7DED3), fontSize = 12.sp)
+                            if (!item.packageName.isNullOrBlank()) {
+                                Text(item.packageName, color = Color(0xFFD7DED3), fontSize = 12.sp)
                             }
-                            if (event.reason.isNotBlank()) {
-                                Text(event.reason, color = Color(0xFFADB5AA), fontSize = 12.sp)
+                            if (item.detail.isNotBlank()) {
+                                Text(item.detail, color = Color(0xFFADB5AA), fontSize = 12.sp)
                             }
                         }
                     }

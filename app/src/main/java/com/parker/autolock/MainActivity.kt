@@ -43,7 +43,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.lifecycleScope
 import androidx.print.PrintHelper
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
@@ -88,6 +87,7 @@ class MainActivity : ComponentActivity() {
                 var updateProgress by remember { mutableIntStateOf(0) }
                 var updateDownloadComplete by remember { mutableStateOf(false) }
                 var updateDownloadFailed by remember { mutableStateOf(false) }
+                val coroutineScope = rememberCoroutineScope()
                 val apps = remember { loadLaunchableApps() }
                 val owner = LocalLifecycleOwner.current
 
@@ -461,22 +461,22 @@ private fun AutoLockThemeContent(
                 onOpenMonitoring = onMonitoring,
                 onOpenUsageAccess = onUsageAccess,
                 onExportHistory = {
-                    lifecycleScope.launch {
-                        val csv = runCatching { AnalyticsStore.getInstance(this@MainActivity).exportHistoryCsv() }
+                    coroutineScope.launch {
+                        val csv = runCatching { AnalyticsStore.getInstance(this).exportHistoryCsv() }
                             .getOrElse { "Unable to export AutoLock history." }
                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/csv"
                             putExtra(Intent.EXTRA_SUBJECT, "AutoLock analytics history")
                             putExtra(Intent.EXTRA_TEXT, csv)
                         }
-                        startActivity(Intent.createChooser(shareIntent, "Export AutoLock history"))
+                        this@MainActivity.startActivity(Intent.createChooser(shareIntent, "Export AutoLock history"))
                     }
                 },
                 onClearHistory = {
                     lifecycleScope.launch {
-                        runCatching { AnalyticsStore.getInstance(this@MainActivity).clearHistory() }
+                        runCatching { AnalyticsStore.getInstance(this).clearHistory() }
                             .onSuccess {
-                                refresh++
+                                refresh = refresh + 1
                                 Toast.makeText(this@MainActivity, "Analytics history cleared.", Toast.LENGTH_SHORT).show()
                             }
                             .onFailure {

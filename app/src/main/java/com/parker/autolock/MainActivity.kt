@@ -474,7 +474,7 @@ private fun AutoLockThemeContent(
                     }
                 },
                 onClearHistory = {
-                    lifecycleScope.launch {
+                    coroutineScope.launch {
                         runCatching { AnalyticsStore.getInstance(context).clearHistory() }
                             .onSuccess {
                                 refresh = refresh + 1

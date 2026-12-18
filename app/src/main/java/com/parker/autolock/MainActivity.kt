@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -353,9 +355,11 @@ private fun AutoLockThemeContent(
 @Composable
 private fun ProtectedAppCard(app: InstalledApp, onSave: (Int) -> Unit, onLock: () -> Unit) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     var limit by remember(app.packageName) {
         mutableIntStateOf(UsageStore.appDailyLimitMinutes(context, app.packageName))
     }
+    var lastHapticLimit by remember(app.packageName) { mutableIntStateOf(limit) }
     val remaining = UsageStore.appRemainingMillis(context, app.packageName)
     val manuallyLocked = UsageStore.isManuallyLocked(context, app.packageName)
     val timedOut = remaining <= 0L
@@ -380,7 +384,26 @@ private fun ProtectedAppCard(app: InstalledApp, onSave: (Int) -> Unit, onLock: (
                 Icon(Icons.Outlined.Security, contentDescription = "Protected app")
             }
             Text("Daily limit: $limit minutes", color = Color(0xFFADB5AA), fontSize = 12.sp)
-            Slider(value = limit.toFloat(), onValueChange = { limit = it.toInt().coerceIn(15, 480) }, valueRange = 15f..480f, steps = 14)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = {
+                    limit = 2
+                    lastHapticLimit = 2
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }) { Text("2 min test") }
+            }
+            Slider(
+                value = limit.toFloat(),
+                onValueChange = { value ->
+                    val nextLimit = value.toInt().coerceIn(2, 480)
+                    limit = nextLimit
+                    if (nextLimit != lastHapticLimit) {
+                        lastHapticLimit = nextLimit
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                },
+                valueRange = 2f..480f,
+                steps = 0
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { onSave(limit) }, modifier = Modifier.weight(1f)) { Text("Save limit") }
                 OutlinedButton(onClick = onLock, modifier = Modifier.weight(1f)) { Text("Lock now") }

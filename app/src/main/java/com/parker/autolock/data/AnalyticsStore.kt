@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -50,6 +51,42 @@ class AnalyticsStore private constructor(context: Context) {
 
     suspend fun updateOpenSession(sessionId: Long, durationMillis: Long) {
         dao.updateOpenUsageSession(sessionId, durationMillis.coerceAtLeast(0L))
+    }
+
+    /**
+     * Persists a completed foreground segment. Segments crossing local midnight
+     * are split so daily reports attribute each millisecond to the correct day.
+     */
+    fun recordUsage(packageName: String, durationMillis: Long, endedAtMillis: Long) {
+        val safeDuration = durationMillis.coerceAtLeast(0L)
+        if (safeDuration == 0L) return
+        scope.launch {
+            var segmentEnd = endedAtMillis
+            var remaining = safeDuration
+            while (remaining > 0L) {
+                val endCalendar = Calendar.getInstance().apply { timeInMillis = segmentEnd }
+                val startOfDay = (endCalendar.clone() as Calendar).apply {
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                val segmentDuration = minOf(remaining, segmentEnd - startOfDay)
+                if (segmentDuration <= 0L) break
+                val segmentStart = segmentEnd - segmentDuration
+                dao.insertUsageSession(
+                    UsageSessionEntity(
+                        packageName = packageName,
+                        startedAtMillis = segmentStart,
+                        endedAtMillis = segmentEnd,
+                        durationMillis = segmentDuration,
+                        localDate = localDate(segmentStart)
+                    )
+                )
+                remaining -= segmentDuration
+                segmentEnd = segmentStart
+            }
+        }
     }
 
     suspend fun finishSession(

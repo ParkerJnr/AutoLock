@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.print.PrintHelper
 import com.google.zxing.BarcodeFormat
@@ -91,16 +92,18 @@ class MainActivity : ComponentActivity() {
                     owner.lifecycle.addObserver(observer)
                     onDispose { owner.lifecycle.removeObserver(observer) }
                 }
-                LaunchedEffect(Unit) {
-                    while (true) {
-                        try {
-                            val found = UpdateManager.checkForUpdate(this@MainActivity)
-                            availableUpdate = found
-                            updateCheckMessage = if (found == null) "You're using the latest version." else "A new version is ready."
-                        } catch (_: Exception) {
-                            updateCheckMessage = "Couldn't check for updates. We'll try again."
+                LaunchedEffect(owner) {
+                    owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                        while (true) {
+                            try {
+                                val found = UpdateManager.checkForUpdate(this@MainActivity)
+                                availableUpdate = found
+                                updateCheckMessage = if (found == null) "You're using the latest version." else "A new version is ready."
+                            } catch (_: Exception) {
+                                updateCheckMessage = "Couldn't check for updates. We'll try again."
+                            }
+                            delay(180_000L)
                         }
-                        delay(180_000L)
                     }
                 }
                 LaunchedEffect(updateDownloadId) {

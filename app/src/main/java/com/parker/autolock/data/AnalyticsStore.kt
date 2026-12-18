@@ -132,7 +132,7 @@ class AnalyticsStore private constructor(context: Context) {
                 "",
                 localDate(row.timestampMillis),
                 row.reason
-            ).joinToString(",") { cell(it) }).append('\\n')
+            ).joinToString(",") { cell(it) }.append('\n')
         }
         return output.toString()
     }

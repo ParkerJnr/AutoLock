@@ -121,7 +121,7 @@ class AnalyticsStore private constructor(context: Context) {
                 row.durationMillis.toString(),
                 row.localDate,
                 ""
-            ).joinToString(",") { cell(it) }).append('\\n')
+            ).joinToString(",") { cell(it) }).append('\n')
         }
         events.forEach { row ->
             output.append(listOf(

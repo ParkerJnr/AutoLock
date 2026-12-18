@@ -58,7 +58,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             AutoLockTheme {
-                var protected by remember { mutableStateOf(UsageStore.protectedApps(this)) }
+                var protectedPackages by remember { mutableStateOf(UsageStore.protectedApps(this)) }
                 var monitoring by remember { mutableStateOf(isMonitoringEnabled()) }
                 var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
                 var message by remember { mutableStateOf("") }
@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_RESUME) {
                             monitoring = isMonitoringEnabled()
-                            protected = UsageStore.protectedApps(this@MainActivity)
+                            protectedPackages = UsageStore.protectedApps(this@MainActivity)
                             refresh++
                         }
                     }
@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
 
                 AutoLockThemeContent(
                     apps = apps,
-                    protectedPackages = protected,
+                    protectedPackages = protectedPackages,
                     monitoring = monitoring,
                     hasQr = UsageStore.hasQrKey(this),
                     qrBitmap = qrBitmap,
@@ -114,7 +114,7 @@ class MainActivity : ComponentActivity() {
                         })
                     },
                     onToggleApp = { app, enabled ->
-                        protected = if (enabled) protected + app.packageName else protected - app.packageName
+                        protectedPackages = if (enabled) protectedPackages + app.packageName else protectedPackages - app.packageName
                         UsageStore.setProtectedApps(this, protected)
                         AppMonitorService.refreshActiveOverlay()
                     },
@@ -135,9 +135,9 @@ class MainActivity : ComponentActivity() {
                 if (pickerOpen) {
                     AppPickerDialog(
                         apps = apps,
-                        selected = protected,
+                        selected = protectedPackages,
                         onToggle = { app, enabled ->
-                            protected = if (enabled) protected + app.packageName else protected - app.packageName
+                            protectedPackages = if (enabled) protectedPackages + app.packageName else protectedPackages - app.packageName
                             UsageStore.setProtectedApps(this, protected)
                             AppMonitorService.refreshActiveOverlay()
                         },

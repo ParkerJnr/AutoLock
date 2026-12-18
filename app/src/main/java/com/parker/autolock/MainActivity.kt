@@ -50,8 +50,10 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.parker.autolock.service.AppMonitorService
 import com.parker.autolock.data.AnalyticsStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private data class InstalledApp(val packageName: String, val label: String)
 
@@ -88,7 +90,10 @@ class MainActivity : ComponentActivity() {
                 var updateDownloadComplete by remember { mutableStateOf(false) }
                 var updateDownloadFailed by remember { mutableStateOf(false) }
                 val coroutineScope = rememberCoroutineScope()
-                val apps = remember { loadLaunchableApps() }
+                var apps by remember { mutableStateOf(emptyList<InstalledApp>()) }
+                LaunchedEffect(Unit) {
+                    apps = withContext(Dispatchers.IO) { loadLaunchableApps() }
+                }
                 val owner = LocalLifecycleOwner.current
 
                 DisposableEffect(owner) {
@@ -358,9 +363,13 @@ private fun AutoLockThemeContent(
     onLockNow: (String) -> Unit
 ) {
     @Suppress("UNUSED_VARIABLE") val refreshTrigger = refresh
-    val selectedApps = protectedPackages.map { pkg ->
-        apps.firstOrNull { it.packageName == pkg } ?: InstalledApp(pkg, pkg)
-    }.sortedBy { it.label.lowercase() }
+    val appLookup = remember(apps) { apps.associateBy { it.packageName } }
+    val appLabels = remember(apps) { apps.associate { it.packageName to it.label } }
+    val selectedApps = remember(protectedPackages, appLookup) {
+        protectedPackages.map { pkg ->
+            appLookup[pkg] ?: InstalledApp(pkg, pkg)
+        }.sortedBy { it.label.lowercase() }
+    }
 
     var selectedTab by remember { mutableStateOf("Home") }
     val context = LocalContext.current
@@ -431,7 +440,7 @@ private fun AutoLockThemeContent(
                 sessions = usageSessions,
                 filter = activityFilter,
                 onFilterChange = { activityFilter = it },
-                appLabels = apps.associate { it.packageName to it.label },
+                appLabels = appLabels,
                 modifier = Modifier.padding(innerPadding)
             )
             "Insights" -> InsightsScreen(

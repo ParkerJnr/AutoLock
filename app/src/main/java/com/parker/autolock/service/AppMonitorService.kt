@@ -19,24 +19,24 @@ import com.parker.autolock.MainActivity
 import com.parker.autolock.UsageStore
 
 /**
- * Watches foreground app changes and counts time only while WhatsApp is foreground.
- * When the allowance is exhausted, a visible accessibility overlay covers WhatsApp
- * and provides a route back to AutoLock for QR-key redemption.
- *
- * This service does not inspect screen contents or interact with WhatsApp controls.
+ * Watches foreground protected apps, counts their individual usage, and covers
+ * an app with a visible lock overlay when its allowance is exhausted.
+ * It does not inspect screen contents or interact with other apps.
  */
 class AppMonitorService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
-    private var whatsappForeground = false
+    private var activePackage: String? = null
     private var lockView: View? = null
     private lateinit var windowManager: WindowManager
 
     private val usageTicker = object : Runnable {
         override fun run() {
-            if (!whatsappForeground) return
-            UsageStore.addUsage(this@AppMonitorService, 1_000L)
-            refreshLockOverlay()
-            handler.postDelayed(this, 1_000L)
+            val packageName = activePackage ?: return
+            if (packageName in UsageStore.protectedApps(this@AppMonitorService)) {
+                UsageStore.addAppUsage(this@AppMonitorService, packageName, 1_000L)
+                refreshLockOverlay()
+                handler.postDelayed(this, 1_000L)
+            }
         }
     }
 
@@ -50,57 +50,56 @@ class AppMonitorService : AccessibilityService() {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val packageName = event.packageName?.toString() ?: return
 
-        // Accessibility overlays can generate their own window-state events.
-        // Treating AutoLock's overlay as an app switch would clear the foreground
-        // flag, remove the overlay, and cause it to flash repeatedly over WhatsApp.
+        // Ignore our own overlay/activity events so the lock screen cannot toggle itself.
         if (packageName == this.packageName) return
 
-        val nowWhatsApp = packageName == TARGET_PACKAGE
-
-        if (nowWhatsApp && !whatsappForeground) {
-            whatsappForeground = true
+        val protected = UsageStore.protectedApps(this)
+        val nextPackage = packageName.takeIf { it in protected }
+        if (nextPackage != activePackage) {
+            activePackage = nextPackage
             handler.removeCallbacks(usageTicker)
-            handler.post(usageTicker)
-        } else if (!nowWhatsApp && whatsappForeground) {
-            whatsappForeground = false
-            handler.removeCallbacks(usageTicker)
+            if (activePackage != null) handler.post(usageTicker)
         }
-
         refreshLockOverlay()
     }
 
     private fun refreshLockOverlay() {
         if (!::windowManager.isInitialized) return
-        if (whatsappForeground && UsageStore.isLocked(this)) {
-            showLockOverlay()
+        val packageName = activePackage
+        if (packageName != null && UsageStore.isAppLocked(this, packageName)) {
+            showLockOverlay(packageName)
         } else {
             removeLockOverlay()
         }
     }
 
-    private fun showLockOverlay() {
+    private fun showLockOverlay(packageName: String) {
         if (lockView != null) return
+
+        val appName = try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
+        } catch (_: Exception) {
+            "This app"
+        }
 
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(52, 52, 52, 52)
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(9, 11, 9))
-            }
+            background = GradientDrawable().apply { setColor(Color.rgb(9, 11, 9)) }
             isClickable = true
             isFocusable = true
         }
 
         val title = TextView(this).apply {
-            text = "Time is up"
+            text = "App locked"
             textSize = 30f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         }
         val message = TextView(this).apply {
-            text = "Your WhatsApp allowance has been used for today. Open AutoLock and scan your printed QR key to reset the allowance."
+            text = "$appName has reached its daily limit or was locked manually. Scan your universal AutoLock QR key to unlock all protected apps."
             textSize = 16f
             setTextColor(Color.rgb(190, 198, 188))
             gravity = Gravity.CENTER
@@ -132,9 +131,7 @@ class AppMonitorService : AccessibilityService() {
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.CENTER
-        }
+        ).apply { gravity = Gravity.CENTER }
 
         try {
             windowManager.addView(panel, params)
@@ -154,7 +151,7 @@ class AppMonitorService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        whatsappForeground = false
+        activePackage = null
         handler.removeCallbacks(usageTicker)
         removeLockOverlay()
     }
@@ -167,7 +164,6 @@ class AppMonitorService : AccessibilityService() {
     }
 
     companion object {
-        private const val TARGET_PACKAGE = "com.whatsapp"
         @Volatile private var activeService: AppMonitorService? = null
 
         fun refreshActiveOverlay() {

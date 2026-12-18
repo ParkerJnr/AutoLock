@@ -428,9 +428,13 @@ private fun AutoLockThemeContent(
                 onScanQr = onScanQr,
                 modifier = Modifier.padding(innerPadding)
             )
-            "Settings" -> PlaceholderTab(
-                title = "Settings",
-                description = "Protection permissions, behaviour, appearance, updates and privacy controls will be organised here next.",
+            "Settings" -> SettingsScreen(
+                monitoring = monitoring,
+                usageAccess = usageAccess,
+                updateMessage = updateCheckMessage,
+                updateAvailable = updateInfo != null,
+                onOpenMonitoring = onMonitoring,
+                onOpenUsageAccess = onUsageAccess,
                 modifier = Modifier.padding(innerPadding)
             )
             else -> Surface(Modifier.fillMaxSize().padding(innerPadding), color = Color(0xFF000000)) {

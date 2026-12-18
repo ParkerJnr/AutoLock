@@ -107,6 +107,7 @@ class AppMonitorService : AccessibilityService() {
                     UsageEvents.Event.MOVE_TO_BACKGROUND -> {
                         if (activePackage == event.packageName) setActivePackage(null)
                     }
+                    UsageEvents.Event.SCREEN_NON_INTERACTIVE -> setActivePackage(null)
                 }
             }
             lastUsageQueryWallTime = nowWall

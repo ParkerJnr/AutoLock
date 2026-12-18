@@ -101,14 +101,11 @@ internal fun ActivityScreen(
     }.sortedByDescending { it.timestamp }
 
     Column(
-        modifier = modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 22.dp),
+        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("YOUR HISTORY", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-            Text("Activity", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text("A local timeline of protected usage and security events.", color = Color(0xFFADB5AA), fontSize = 13.sp)
-        }
+        Text("Activity", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.4).sp)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(filters) { item ->
                 FilterChip(selected = filter == item, onClick = { onFilterChange(item) }, label = { Text(item) })

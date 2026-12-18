@@ -43,6 +43,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.print.PrintHelper
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
@@ -430,6 +431,7 @@ private fun AutoLockThemeContent(
                 sessions = usageSessions,
                 filter = activityFilter,
                 onFilterChange = { activityFilter = it },
+                appLabels = apps.associate { it.packageName to it.label },
                 modifier = Modifier.padding(innerPadding)
             )
             "Insights" -> InsightsScreen(
@@ -457,6 +459,30 @@ private fun AutoLockThemeContent(
                 updateAvailable = updateInfo != null,
                 onOpenMonitoring = onMonitoring,
                 onOpenUsageAccess = onUsageAccess,
+                onExportHistory = {
+                    lifecycleScope.launch {
+                        val csv = runCatching { AnalyticsStore.getInstance(this@MainActivity).exportHistoryCsv() }
+                            .getOrElse { "Unable to export AutoLock history." }
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/csv"
+                            putExtra(Intent.EXTRA_SUBJECT, "AutoLock analytics history")
+                            putExtra(Intent.EXTRA_TEXT, csv)
+                        }
+                        startActivity(Intent.createChooser(shareIntent, "Export AutoLock history"))
+                    }
+                },
+                onClearHistory = {
+                    lifecycleScope.launch {
+                        runCatching { AnalyticsStore.getInstance(this@MainActivity).clearHistory() }
+                            .onSuccess {
+                                refresh++
+                                Toast.makeText(this@MainActivity, "Analytics history cleared.", Toast.LENGTH_SHORT).show()
+                            }
+                            .onFailure {
+                                Toast.makeText(this@MainActivity, "Couldn't clear analytics history.", Toast.LENGTH_LONG).show()
+                            }
+                    }
+                },
                 modifier = Modifier.padding(innerPadding)
             )
             else -> HomeDashboard(

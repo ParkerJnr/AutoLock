@@ -9,7 +9,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Local-only allowance and QR-key storage.
+ * Local-only per-app allowance and shared QR-key storage.
  * The QR secret itself is never persisted; only its SHA-256 hash is stored.
  */
 object UsageStore {
@@ -18,44 +18,90 @@ object UsageStore {
     private const val KEY_USED = "used_millis"
     private const val KEY_DAY = "usage_day"
     private const val KEY_SECRET_HASH = "qr_secret_hash"
+    private const val KEY_PROTECTED_APPS = "protected_apps"
     private const val QR_PREFIX = "AUTOLOCK-KEY:"
+    private const val DEFAULT_LIMIT = 120
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun usedKey(packageName: String) = "used_$packageName"
+    private fun limitKey(packageName: String) = "limit_$packageName"
+    private fun manualLockKey(packageName: String) = "manual_lock_$packageName"
 
     @Synchronized
     private fun ensureToday(context: Context) {
         val p = prefs(context)
         val today = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
         if (p.getString(KEY_DAY, "") != today) {
-            p.edit().putString(KEY_DAY, today).putLong(KEY_USED, 0L).apply()
+            val editor = p.edit().putString(KEY_DAY, today).putLong(KEY_USED, 0L)
+            p.all.keys.filter { it.startsWith("used_") }.forEach { editor.remove(it) }
+            editor.apply()
         }
     }
 
+    fun protectedApps(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_PROTECTED_APPS, emptySet())?.toSet() ?: emptySet()
+
+    fun setProtectedApps(context: Context, packages: Set<String>) {
+        prefs(context).edit().putStringSet(KEY_PROTECTED_APPS, packages.toSet()).apply()
+    }
+
+    fun addProtectedApp(context: Context, packageName: String) {
+        setProtectedApps(context, protectedApps(context) + packageName)
+    }
+
+    fun removeProtectedApp(context: Context, packageName: String) {
+        setProtectedApps(context, protectedApps(context) - packageName)
+    }
+
     fun dailyLimitMinutes(context: Context): Int =
-        prefs(context).getInt(KEY_LIMIT, 120).coerceIn(15, 480)
+        prefs(context).getInt(KEY_LIMIT, DEFAULT_LIMIT).coerceIn(15, 480)
 
     fun setDailyLimitMinutes(context: Context, minutes: Int) {
         prefs(context).edit().putInt(KEY_LIMIT, minutes.coerceIn(15, 480)).apply()
     }
 
+    fun appDailyLimitMinutes(context: Context, packageName: String): Int {
+        val p = prefs(context)
+        val fallback = if (packageName == "com.whatsapp") dailyLimitMinutes(context) else DEFAULT_LIMIT
+        return p.getInt(limitKey(packageName), fallback).coerceIn(1, 480)
+    }
+
+    fun setAppDailyLimitMinutes(context: Context, packageName: String, minutes: Int) {
+        prefs(context).edit().putInt(limitKey(packageName), minutes.coerceIn(1, 480)).apply()
+    }
+
     @Synchronized
-    fun addUsage(context: Context, millis: Long) {
+    fun addAppUsage(context: Context, packageName: String, millis: Long) {
         ensureToday(context)
         val p = prefs(context)
-        val current = p.getLong(KEY_USED, 0L)
-        p.edit().putLong(KEY_USED, (current + millis.coerceAtLeast(0L))).apply()
+        val current = p.getLong(usedKey(packageName), if (packageName == "com.whatsapp") p.getLong(KEY_USED, 0L) else 0L)
+        p.edit().putLong(usedKey(packageName), current + millis.coerceAtLeast(0L)).apply()
     }
 
     @Synchronized
-    fun remainingMillis(context: Context): Long {
+    fun appUsedMillis(context: Context, packageName: String): Long {
         ensureToday(context)
-        val used = prefs(context).getLong(KEY_USED, 0L)
-        val allowed = dailyLimitMinutes(context).toLong() * 60_000L
-        return (allowed - used).coerceAtLeast(0L)
+        val p = prefs(context)
+        return p.getLong(usedKey(packageName), if (packageName == "com.whatsapp") p.getLong(KEY_USED, 0L) else 0L)
     }
 
-    fun isLocked(context: Context): Boolean = remainingMillis(context) <= 0L
+    @Synchronized
+    fun appRemainingMillis(context: Context, packageName: String): Long {
+        val allowed = appDailyLimitMinutes(context, packageName).toLong() * 60_000L
+        return (allowed - appUsedMillis(context, packageName)).coerceAtLeast(0L)
+    }
+
+    fun isManuallyLocked(context: Context, packageName: String): Boolean =
+        prefs(context).getBoolean(manualLockKey(packageName), false)
+
+    fun setManuallyLocked(context: Context, packageName: String, locked: Boolean) {
+        prefs(context).edit().putBoolean(manualLockKey(packageName), locked).apply()
+    }
+
+    fun isAppLocked(context: Context, packageName: String): Boolean =
+        isManuallyLocked(context, packageName) || appRemainingMillis(context, packageName) <= 0L
 
     @Synchronized
     fun createNewQrKey(context: Context): String {
@@ -87,7 +133,11 @@ object UsageStore {
         ) return false
 
         ensureToday(context)
-        prefs(context).edit().putLong(KEY_USED, 0L).apply()
+        val p = prefs(context)
+        val editor = p.edit().putLong(KEY_USED, 0L)
+        p.all.keys.filter { it.startsWith("used_") || it.startsWith("manual_lock_") }
+            .forEach { editor.remove(it) }
+        editor.apply()
         return true
     }
 

@@ -75,6 +75,12 @@ internal fun InsightsScreen(
     val manualLocks = events.count { it.eventType == "MANUAL_LOCK" }
     val qrUnlocks = events.count { it.eventType == "QR_UNLOCK" }
     val maxDaily = (dailyTotals.values.maxOrNull() ?: 0L).coerceAtLeast(1L)
+    val hourlyTotals = sessions.groupBy { row ->
+        Calendar.getInstance().apply { timeInMillis = row.startedAtMillis }.get(Calendar.HOUR_OF_DAY)
+    }.mapValues { (_, rows) -> rows.sumOf { it.durationMillis.coerceAtLeast(0L) } }
+        .entries.sortedByDescending { it.value }.take(6)
+    val mostUsed = appTotals.firstOrNull()
+    val leastUsed = appTotals.lastOrNull()
 
     Column(
         modifier = modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 22.dp),
@@ -98,6 +104,65 @@ internal fun InsightsScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     MetricCard("TOTAL USAGE", formatInsightDuration(totalMillis), Modifier.weight(1f))
                     MetricCard("DAILY AVERAGE", formatInsightDuration(averageMillis), Modifier.weight(1f))
+                }
+            }
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF111713)),
+                    shape = RoundedCornerShape(22.dp)
+                ) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("MOST & LEAST USED", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        if (mostUsed == null) {
+                            Text("App rankings will appear after AutoLock records usage.", color = Color(0xFFADB5AA), fontSize = 13.sp)
+                        } else {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("MOST USED", color = Color(0xFFADB5AA), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text(appLabels[mostUsed.packageName] ?: mostUsed.packageName, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                                    Text(formatInsightDuration(mostUsed.durationMillis), color = Color(0xFFADB5AA), fontSize = 12.sp)
+                                }
+                                if (leastUsed != null) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text("LEAST USED", color = Color(0xFFADB5AA), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text(appLabels[leastUsed.packageName] ?: leastUsed.packageName, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                        Text(formatInsightDuration(leastUsed.durationMillis), color = Color(0xFFADB5AA), fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF111713)),
+                    shape = RoundedCornerShape(22.dp)
+                ) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("PEAK USAGE HOURS", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        if (hourlyTotals.isEmpty()) {
+                            Text("Hourly patterns will appear when usage is recorded.", color = Color(0xFFADB5AA), fontSize = 13.sp)
+                        } else {
+                            val peak = hourlyTotals.maxOf { it.value }.coerceAtLeast(1L)
+                            hourlyTotals.forEach { (hour, duration) ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(String.format(Locale.getDefault(), "%02d:00", hour), color = Color(0xFFD7DED3), fontSize = 11.sp,
+                                        modifier = Modifier.width(48.dp))
+                                    androidx.compose.material3.LinearProgressIndicator(
+                                        progress = { (duration.toFloat() / peak).coerceIn(0f, 1f) },
+                                        modifier = Modifier.weight(1f).height(7.dp),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        trackColor = Color(0xFF29332C)
+                                    )
+                                    Text(formatInsightDuration(duration), color = Color(0xFFADB5AA), fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
                 }
             }
             item {

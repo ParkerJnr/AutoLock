@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val autoLockBuildNumber = providers.gradleProperty("AUTOLOCK_BUILD_NUMBER").orElse("0").get()
+val autoLockVersionCode = providers.gradleProperty("AUTOLOCK_VERSION_CODE").orElse("4").get().toInt()
+
 android {
     namespace = "com.parker.autolock"
     compileSdk = 35
@@ -12,8 +15,8 @@ android {
         applicationId = "com.parker.autolock"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = autoLockVersionCode
+        versionName = if (autoLockBuildNumber == "0") "0.3.0" else "0.3.$autoLockBuildNumber"
     }
 
     buildFeatures { compose = true }

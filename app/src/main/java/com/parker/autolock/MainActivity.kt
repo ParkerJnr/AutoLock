@@ -78,6 +78,7 @@ class MainActivity : ComponentActivity() {
             AutoLockTheme {
                 var dailyLimit by remember { mutableIntStateOf(UsageStore.dailyLimitMinutes(this)) }
                 var remaining by remember { mutableLongStateOf(UsageStore.remainingMillis(this)) }
+                var monitoringEnabled by remember { mutableStateOf(isMonitoringEnabled()) }
                 var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
                 var setupMessage by remember { mutableStateOf("") }
 
@@ -85,6 +86,7 @@ class MainActivity : ComponentActivity() {
                     while (true) {
                         remaining = UsageStore.remainingMillis(this@MainActivity)
                         dailyLimit = UsageStore.dailyLimitMinutes(this@MainActivity)
+                        monitoringEnabled = isMonitoringEnabled()
                         delay(1_000L)
                     }
                 }
@@ -92,7 +94,7 @@ class MainActivity : ComponentActivity() {
                 AutoLockDashboard(
                     dailyLimit = dailyLimit,
                     remaining = remaining,
-                    monitoringEnabled = isMonitoringEnabled(),
+                    monitoringEnabled = monitoringEnabled,
                     hasQrKey = UsageStore.hasQrKey(this),
                     qrBitmap = qrBitmap,
                     setupMessage = setupMessage,
@@ -152,14 +154,15 @@ class MainActivity : ComponentActivity() {
             contentResolver,
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         ) ?: return false
+
         val splitter = TextUtils.SimpleStringSplitter(':')
         splitter.setString(enabled)
         while (splitter.hasNext()) {
-            if (splitter.next().equals(expected.flattenToString(), ignoreCase = true)) return true
+            val component = ComponentName.unflattenFromString(splitter.next()) ?: continue
+            if (component == expected) return true
         }
         return false
     }
-
     @Deprecated("Deprecated by Android; retained for older activity integrations.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)

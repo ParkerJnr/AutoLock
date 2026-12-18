@@ -1,6 +1,9 @@
 package com.parker.autolock.service
 
 import android.accessibilityservice.AccessibilityService
+import android.app.AppOpsManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -8,6 +11,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.accessibility.AccessibilityEvent
@@ -19,55 +24,129 @@ import com.parker.autolock.MainActivity
 import com.parker.autolock.UsageStore
 
 /**
- * Watches foreground protected apps, counts their individual usage, and covers
- * an app with a visible lock overlay when its allowance is exhausted.
- * It does not inspect screen contents or interact with other apps.
+ * Counts actual foreground time using Android usage events when the user grants
+ * Usage Access. Accessibility window events remain the fallback. Screen content
+ * is never inspected.
  */
 class AppMonitorService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var activePackage: String? = null
     private var lockView: View? = null
     private lateinit var windowManager: WindowManager
+    private lateinit var usageStatsManager: UsageStatsManager
+    private var usageAccessGranted = false
+    private var lastUsageQueryWallTime = 0L
+    private var lastAccountedUptime = 0L
 
     private val usageTicker = object : Runnable {
         override fun run() {
-            val packageName = activePackage ?: return
-            if (packageName in UsageStore.protectedApps(this@AppMonitorService)) {
-                UsageStore.addAppUsage(this@AppMonitorService, packageName, 1_000L)
-                refreshLockOverlay()
-                handler.postDelayed(this, 1_000L)
+            if (!::usageStatsManager.isInitialized) return
+
+            val nowUptime = SystemClock.uptimeMillis()
+            val nowWall = System.currentTimeMillis()
+
+            val accessNow = hasUsageAccess()
+            if (accessNow != usageAccessGranted) {
+                usageAccessGranted = accessNow
+                activePackage = null
+                lastAccountedUptime = nowUptime
+                lastUsageQueryWallTime = if (accessNow) nowWall - INITIAL_LOOKBACK_MS else nowWall
             }
+
+            if (usageAccessGranted) {
+                updateForegroundFromUsageEvents(nowWall)
+            }
+
+            val packageName = activePackage
+            if (packageName != null && packageName in UsageStore.protectedApps(this@AppMonitorService)) {
+                val delta = (nowUptime - lastAccountedUptime).coerceAtLeast(0L)
+                if (delta > 0L) {
+                    UsageStore.addAppUsage(this@AppMonitorService, packageName, delta)
+                }
+            }
+            lastAccountedUptime = nowUptime
+            refreshLockOverlay()
+            handler.postDelayed(this, POLL_INTERVAL_MS)
         }
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        usageStatsManager = getSystemService(USAGE_STATS_SERVICE) as UsageStatsManager
+        usageAccessGranted = hasUsageAccess()
+        val now = System.currentTimeMillis()
+        lastUsageQueryWallTime = if (usageAccessGranted) now - INITIAL_LOOKBACK_MS else now
+        lastAccountedUptime = SystemClock.uptimeMillis()
         activeService = this
+        handler.removeCallbacks(usageTicker)
+        handler.post(usageTicker)
+    }
+
+    private fun hasUsageAccess(): Boolean {
+        val appOps = getSystemService(APP_OPS_SERVICE) as AppOpsManager
+        return try {
+            appOps.checkOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                packageName
+            ) == AppOpsManager.MODE_ALLOWED
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun updateForegroundFromUsageEvents(nowWall: Long) {
+        val begin = lastUsageQueryWallTime.coerceAtMost(nowWall - 1L)
+        if (begin >= nowWall) return
+        try {
+            val events = usageStatsManager.queryEvents(begin, nowWall)
+            val event = UsageEvents.Event()
+            while (events.hasNextEvent()) {
+                events.getNextEvent(event)
+                when (event.eventType) {
+                    UsageEvents.Event.ACTIVITY_RESUMED,
+                    UsageEvents.Event.MOVE_TO_FOREGROUND -> {
+                        setActivePackage(event.packageName)
+                    }
+                    UsageEvents.Event.ACTIVITY_PAUSED,
+                    UsageEvents.Event.MOVE_TO_BACKGROUND -> {
+                        if (activePackage == event.packageName) setActivePackage(null)
+                    }
+                }
+            }
+            lastUsageQueryWallTime = nowWall
+        } catch (_: Exception) {
+            // Keep the last known foreground app; accessibility remains available as fallback.
+        }
+    }
+
+    private fun setActivePackage(nextPackage: String?) {
+        val normalized = nextPackage
+            ?.takeIf { it != packageName }
+            ?.takeIf { it in UsageStore.protectedApps(this) }
+
+        if (normalized != activePackage) {
+            activePackage = normalized
+            lastAccountedUptime = SystemClock.uptimeMillis()
+            refreshLockOverlay()
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // Usage Access gives us activity-resumed/paused transitions. Do not let
+        // transient keyboard/system windows override that more reliable source.
+        if (usageAccessGranted) return
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val packageName = event.packageName?.toString() ?: return
 
-        // Ignore events generated by the lock overlay itself. When the actual
-        // AutoLock activity opens, pause tracking and remove the overlay.
         if (packageName == this.packageName) {
             if (lockView != null) return
-            activePackage = null
-            handler.removeCallbacks(usageTicker)
-            removeLockOverlay()
+            setActivePackage(null)
             return
         }
 
-        val protected = UsageStore.protectedApps(this)
-        val nextPackage = packageName.takeIf { it in protected }
-        if (nextPackage != activePackage) {
-            activePackage = nextPackage
-            handler.removeCallbacks(usageTicker)
-            if (activePackage != null) handler.post(usageTicker)
-        }
-        refreshLockOverlay()
+        setActivePackage(packageName)
     }
 
     private fun refreshLockOverlay() {
@@ -161,8 +240,8 @@ class AppMonitorService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        activePackage = null
         handler.removeCallbacks(usageTicker)
+        activePackage = null
         removeLockOverlay()
     }
 
@@ -174,6 +253,8 @@ class AppMonitorService : AccessibilityService() {
     }
 
     companion object {
+        private const val POLL_INTERVAL_MS = 1_000L
+        private const val INITIAL_LOOKBACK_MS = 24L * 60L * 60L * 1_000L
         @Volatile private var activeService: AppMonitorService? = null
 
         fun refreshActiveOverlay() {

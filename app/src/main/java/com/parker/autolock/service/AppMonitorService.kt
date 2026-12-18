@@ -260,21 +260,23 @@ class AppMonitorService : AccessibilityService() {
             setPadding(52, 52, 52, 52)
             background = GradientDrawable().apply { setColor(Color.rgb(9, 11, 9)) }
             isClickable = true
-            isFocusable = true
+            // Keep the lock surface touchable without taking keyboard/system-navigation focus.
+            isFocusable = false
         }
 
         val title = TextView(this).apply {
             text = "App locked"
-            textSize = 30f
+            textSize = 29f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         }
         val message = TextView(this).apply {
             text = "$appName has reached its daily limit or was locked manually. Scan your universal AutoLock QR key to unlock all protected apps."
-            textSize = 16f
-            setTextColor(Color.rgb(190, 198, 188))
+            textSize = 17f
+            setTextColor(Color.rgb(224, 232, 224))
             gravity = Gravity.CENTER
+            setLineSpacing(5f, 1.0f)
             setPadding(0, 22, 0, 28)
         }
         val openButton = Button(this).apply {
@@ -318,7 +320,8 @@ class AppMonitorService : AccessibilityService() {
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.CENTER }
 

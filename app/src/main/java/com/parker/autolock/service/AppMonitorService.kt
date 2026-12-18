@@ -32,6 +32,8 @@ class AppMonitorService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var activePackage: String? = null
     private var lockView: View? = null
+    // Prevent the foreground-app poller from recreating the overlay while the dashboard opens.
+    @Volatile private var openingDashboard = false
     private lateinit var windowManager: WindowManager
     private lateinit var usageStatsManager: UsageStatsManager
     private var usageAccessGranted = false
@@ -128,6 +130,12 @@ class AppMonitorService : AccessibilityService() {
     }
 
     private fun setActivePackage(nextPackage: String?) {
+        if (nextPackage == packageName) {
+            openingDashboard = true
+        } else if (nextPackage != null) {
+            openingDashboard = false
+        }
+
         val normalized = nextPackage
             ?.takeIf { it != packageName }
             ?.takeIf { it in UsageStore.protectedApps(this) }
@@ -147,7 +155,8 @@ class AppMonitorService : AccessibilityService() {
         val packageName = event.packageName?.toString() ?: return
 
         if (packageName == this.packageName) {
-            if (lockView != null) return
+            openingDashboard = true
+            if (lockView != null) removeLockOverlay()
             setActivePackage(null)
             return
         }
@@ -157,6 +166,10 @@ class AppMonitorService : AccessibilityService() {
 
     private fun refreshLockOverlay() {
         if (!::windowManager.isInitialized) return
+        if (openingDashboard) {
+            removeLockOverlay()
+            return
+        }
         val packageName = activePackage
         if (packageName != null && UsageStore.isAppLocked(this, packageName)) {
             showLockOverlay(packageName)
@@ -200,12 +213,27 @@ class AppMonitorService : AccessibilityService() {
         val openButton = Button(this).apply {
             text = "Open AutoLock"
             setOnClickListener {
+                // Set this before changing activePackage: that change refreshes the overlay.
+                // Keeping the guard active prevents the 1-second ticker from covering the dashboard.
+                if (openingDashboard) return@setOnClickListener
+                openingDashboard = true
+                isEnabled = false
                 setActivePackage(null)
                 removeLockOverlay()
                 val intent = Intent(this@AppMonitorService, MainActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    )
                 }
-                startActivity(intent)
+                try {
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    openingDashboard = false
+                    isEnabled = true
+                    refreshLockOverlay()
+                }
             }
         }
 
@@ -247,6 +275,7 @@ class AppMonitorService : AccessibilityService() {
     override fun onInterrupt() {
         handler.removeCallbacks(usageTicker)
         activePackage = null
+        openingDashboard = false
         removeLockOverlay()
     }
 

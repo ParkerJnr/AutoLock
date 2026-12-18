@@ -30,6 +30,9 @@ jobs:
       - name: Build APK
         run: gradle --no-daemon assembleDebug -PAUTOLOCK_VERSION_CODE=${{ github.run_number }} -PAUTOLOCK_BUILD_NUMBER=${{ github.run_number }}
 
+      - name: Prepare release APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk AutoLock.apk
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -37,4 +40,4 @@ jobs:
           name: AutoLock v0.3.${{ github.run_number }}
           generate_release_notes: true
           make_latest: true
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: AutoLock.apk

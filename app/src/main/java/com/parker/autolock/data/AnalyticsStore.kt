@@ -92,6 +92,9 @@ class AnalyticsStore private constructor(context: Context) {
     suspend fun recentActivity(limit: Int = 100): List<ActivityEventEntity> =
         dao.recentActivity(limit.coerceIn(1, 500))
 
+    suspend fun recentSessions(limit: Int = 200): List<UsageSessionEntity> =
+        dao.recentSessions(limit.coerceIn(1, 500))
+
     suspend fun activityBetween(fromMillis: Long, untilMillis: Long): List<ActivityEventEntity> =
         dao.activityBetween(fromMillis, untilMillis)
 

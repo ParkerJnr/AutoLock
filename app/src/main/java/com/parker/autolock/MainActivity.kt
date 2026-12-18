@@ -100,9 +100,11 @@ class MainActivity : ComponentActivity() {
                     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                 }
 
-                LaunchedEffect(Unit) {
+                LaunchedEffect(remaining) {
+                    // Keep normal dashboard polling light, but show a live countdown
+                    // during the final minute so "0s" means the allowance is exhausted.
                     while (true) {
-                        delay(15_000L)
+                        delay(if (remaining in 1L..60_000L) 1_000L else 15_000L)
                         remaining = UsageStore.remainingMillis(this@MainActivity)
                     }
                 }

@@ -86,7 +86,7 @@ internal fun SettingsScreen(
         }) {
             SettingsStatusRow("Update checker", "Automatic", true)
             if (updateAvailable) Text("Update available", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
-            else Text(updateMessage, color = Color(0xFFADB5AA), fontSize = 12.sp)
+            else Text(updateMessage, color = Color(0xFFC5CEC5), fontSize = 12.sp)
         }
 
         SettingsGroup(title = "ANALYTICS & PRIVACY", icon = {
@@ -106,7 +106,7 @@ internal fun SettingsScreen(
             Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }) {
             Text("AutoLock · Multi-app protection", color = Color.White, fontWeight = FontWeight.SemiBold)
-            Text("Version 0.3.0", color = Color(0xFFADB5AA), fontSize = 12.sp)
+            Text("Version 0.3.0", color = Color(0xFFC5CEC5), fontSize = 12.sp)
          }
     }
     if (confirmClear) {
@@ -154,6 +154,6 @@ private fun SettingsStatusRow(label: String, value: String, positive: Boolean) {
         horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, color = Color(0xFFD7DED3), fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Text(value, color = if (positive) MaterialTheme.colorScheme.primary else Color(0xFFFFB4AB),
-            fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }

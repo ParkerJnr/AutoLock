@@ -350,6 +350,9 @@ private fun AutoLockThemeContent(
     var activityItems by remember { mutableStateOf(emptyList<com.parker.autolock.data.ActivityEventEntity>()) }
     var usageSessions by remember { mutableStateOf(emptyList<com.parker.autolock.data.UsageSessionEntity>()) }
     var activityFilter by remember { mutableStateOf("All") }
+    var insightsSessions by remember { mutableStateOf(emptyList<com.parker.autolock.data.UsageSessionEntity>()) }
+    var insightsEvents by remember { mutableStateOf(emptyList<com.parker.autolock.data.ActivityEventEntity>()) }
+    var insightsPeriod by remember { mutableStateOf("Today") }
 
     LaunchedEffect(selectedTab, refresh) {
         if (selectedTab == "Activity") {
@@ -359,6 +362,17 @@ private fun AutoLockThemeContent(
                 val loadedSessions = analytics.recentSessions(200)
                 activityItems = loadedEvents
                 usageSessions = loadedSessions
+            }
+        }
+    }
+
+    LaunchedEffect(selectedTab, refresh, insightsPeriod) {
+        if (selectedTab == "Insights") {
+            runCatching {
+                val (fromMillis, untilMillis) = insightPeriodBounds(insightsPeriod)
+                val analytics = AnalyticsStore.getInstance(context)
+                insightsSessions = analytics.sessionsBetween(fromMillis, untilMillis)
+                insightsEvents = analytics.activityBetween(fromMillis, untilMillis)
             }
         }
     }
@@ -396,9 +410,13 @@ private fun AutoLockThemeContent(
                 onFilterChange = { activityFilter = it },
                 modifier = Modifier.padding(innerPadding)
             )
-            "Insights" -> PlaceholderTab(
-                title = "Insights",
-                description = "Usage charts, daily trends and per-app reports will appear here as AutoLock collects real history.",
+            "Insights" -> InsightsScreen(
+                sessions = insightsSessions,
+                events = insightsEvents,
+                period = insightsPeriod,
+                onPeriodChange = { insightsPeriod = it },
+                appLabels = apps.associate { it.packageName to it.label },
+                protectedAppCount = protectedPackages.size,
                 modifier = Modifier.padding(innerPadding)
             )
             "Unlock" -> PlaceholderTab(

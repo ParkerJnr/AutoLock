@@ -148,16 +148,27 @@ class AppMonitorService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Usage Access gives us activity-resumed/paused transitions. Do not let
-        // transient keyboard/system windows override that more reliable source.
-        if (usageAccessGranted) return
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val packageName = event.packageName?.toString() ?: return
 
+        // Usage Access remains the primary tracker, but accessibility window
+        // events provide an immediate foreground signal when returning to a
+        // protected app. In particular, this clears openingDashboard so a
+        // manually locked app's overlay is shown again without restarting it.
+        if (usageAccessGranted) {
+            if (packageName in UsageStore.protectedApps(this)) {
+                setActivePackage(packageName)
+            }
+            return
+        }
+
         if (packageName == this.packageName) {
-            openingDashboard = true
-            if (lockView != null) removeLockOverlay()
-            setActivePackage(null)
+            // Ignore AutoLock's own overlay/window event while a protected app
+            // is still active; it must not suppress that app's lock overlay.
+            if (activePackage == null) {
+                openingDashboard = true
+                removeLockOverlay()
+            }
             return
         }
 

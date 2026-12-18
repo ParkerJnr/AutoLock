@@ -49,6 +49,12 @@ class AppMonitorService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val packageName = event.packageName?.toString() ?: return
+
+        // Accessibility overlays can generate their own window-state events.
+        // Treating AutoLock's overlay as an app switch would clear the foreground
+        // flag, remove the overlay, and cause it to flash repeatedly over WhatsApp.
+        if (packageName == this.packageName) return
+
         val nowWhatsApp = packageName == TARGET_PACKAGE
 
         if (nowWhatsApp && !whatsappForeground) {

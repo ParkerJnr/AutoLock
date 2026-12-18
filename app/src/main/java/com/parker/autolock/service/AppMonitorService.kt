@@ -47,6 +47,7 @@ class AppMonitorService : AccessibilityService() {
 
             val accessNow = hasUsageAccess()
             if (accessNow != usageAccessGranted) {
+                accountCurrentUsage(nowUptime)
                 usageAccessGranted = accessNow
                 activePackage = null
                 lastAccountedUptime = nowUptime
@@ -57,14 +58,7 @@ class AppMonitorService : AccessibilityService() {
                 updateForegroundFromUsageEvents(nowWall)
             }
 
-            val packageName = activePackage
-            if (packageName != null && packageName in UsageStore.protectedApps(this@AppMonitorService)) {
-                val delta = (nowUptime - lastAccountedUptime).coerceAtLeast(0L)
-                if (delta > 0L) {
-                    UsageStore.addAppUsage(this@AppMonitorService, packageName, delta)
-                }
-            }
-            lastAccountedUptime = nowUptime
+            accountCurrentUsage(nowUptime)
             refreshLockOverlay()
             handler.postDelayed(this, POLL_INTERVAL_MS)
         }
@@ -121,14 +115,25 @@ class AppMonitorService : AccessibilityService() {
         }
     }
 
+    private fun accountCurrentUsage(nowUptime: Long) {
+        val packageName = activePackage
+        val delta = (nowUptime - lastAccountedUptime).coerceAtLeast(0L)
+        if (packageName != null && delta > 0L &&
+            packageName in UsageStore.protectedApps(this)
+        ) {
+            UsageStore.addAppUsage(this, packageName, delta)
+        }
+        lastAccountedUptime = nowUptime
+    }
+
     private fun setActivePackage(nextPackage: String?) {
         val normalized = nextPackage
             ?.takeIf { it != packageName }
             ?.takeIf { it in UsageStore.protectedApps(this) }
 
         if (normalized != activePackage) {
+            accountCurrentUsage(SystemClock.uptimeMillis())
             activePackage = normalized
-            lastAccountedUptime = SystemClock.uptimeMillis()
             refreshLockOverlay()
         }
     }
@@ -194,8 +199,7 @@ class AppMonitorService : AccessibilityService() {
         val openButton = Button(this).apply {
             text = "Open AutoLock"
             setOnClickListener {
-                activePackage = null
-                handler.removeCallbacks(usageTicker)
+                setActivePackage(null)
                 removeLockOverlay()
                 val intent = Intent(this@AppMonitorService, MainActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

@@ -296,13 +296,35 @@ private fun AppPickerDialog(
         title = { Text("Choose apps to protect") },
         text = {
             if (apps.isEmpty()) Text("No launchable apps were found.")
-            else LazyColumn(Modifier.height(420.dp)) {
-                items(apps, key = { it.packageName }) { app ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = app.packageName in selected, onCheckedChange = { onToggle(app, it) })
-                        Column(Modifier.weight(1f)) {
-                            Text(app.label, fontWeight = FontWeight.SemiBold)
-                            Text(app.packageName, color = Color(0xFF899187), fontSize = 10.sp)
+            else {
+                var search by remember { mutableStateOf("") }
+                val filteredApps = apps.filter {
+                    it.label.contains(search, ignoreCase = true) ||
+                        it.packageName.contains(search, ignoreCase = true)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Search installed apps") }
+                    )
+                    Text("${selected.size} protected · ${apps.size} available",
+                        color = Color(0xFFADB5AA), fontSize = 12.sp)
+                    LazyColumn(Modifier.height(350.dp)) {
+                        items(filteredApps, key = { it.packageName }) { app ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = app.packageName in selected, onCheckedChange = { onToggle(app, it) })
+                                Column(Modifier.weight(1f)) {
+                                    Text(app.label, fontWeight = FontWeight.SemiBold)
+                                    Text(app.packageName, color = Color(0xFF899187), fontSize = 10.sp)
+                                }
+                            }
+                        }
+                        if (filteredApps.isEmpty()) item {
+                            Text("No apps match your search.", color = Color(0xFFADB5AA),
+                                modifier = Modifier.padding(16.dp))
                         }
                     }
                 }
@@ -475,7 +497,8 @@ private fun AutoLockThemeContent(
                         ProtectedAppCard(
                             app = app,
                             onSave = { onSaveLimit(app.packageName, it) },
-                            onLock = { onLockNow(app.packageName) }
+                            onLock = { onLockNow(app.packageName) },
+                            onRemove = { onToggleApp(app, false) }
                         )
                     }
                     Text(
@@ -579,7 +602,12 @@ private fun UpdateCard(
 }
 
 @Composable
-private fun ProtectedAppCard(app: InstalledApp, onSave: (Int) -> Unit, onLock: () -> Unit) {
+private fun ProtectedAppCard(
+    app: InstalledApp,
+    onSave: (Int) -> Unit,
+    onLock: () -> Unit,
+    onRemove: () -> Unit
+) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     var limit by remember(app.packageName) {
@@ -651,6 +679,9 @@ private fun ProtectedAppCard(app: InstalledApp, onSave: (Int) -> Unit, onLock: (
                     modifier = Modifier.weight(1f)
                 ) { Text("Save limit") }
                 OutlinedButton(onClick = onLock, modifier = Modifier.weight(1f)) { Text("Lock now") }
+            }
+            TextButton(onClick = onRemove, modifier = Modifier.align(Alignment.End)) {
+                Text("Remove protection", color = Color(0xFFFFB4AB))
             }
         }
     }

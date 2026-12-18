@@ -6,11 +6,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
-    name: Build debug APK
+    name: Build and publish AutoLock release
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -28,12 +28,13 @@ jobs:
           gradle-version: '8.11.1'
 
       - name: Build APK
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon assembleDebug -PAUTOLOCK_VERSION_CODE=${{ github.run_number }} -PAUTOLOCK_BUILD_NUMBER=${{ github.run_number }}
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: AutoLock-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
+          tag_name: v0.3.${{ github.run_number }}
+          name: AutoLock v0.3.${{ github.run_number }}
+          generate_release_notes: true
+          make_latest: true
+          files: app/build/outputs/apk/debug/app-debug.apk

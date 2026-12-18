@@ -46,6 +46,7 @@ import com.google.zxing.MultiFormatWriter
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.parker.autolock.service.AppMonitorService
+import com.parker.autolock.data.AnalyticsStore
 import kotlinx.coroutines.delay
 
 private data class InstalledApp(val packageName: String, val label: String)
@@ -53,6 +54,10 @@ private data class InstalledApp(val packageName: String, val label: String)
 class MainActivity : ComponentActivity() {
     private val qrScanner = registerForActivityResult(ScanContract()) { result ->
         if (UsageStore.redeemQrKey(this, result.contents)) {
+            AnalyticsStore.getInstance(this).recordEvent(
+                eventType = "QR_UNLOCK",
+                reason = "Universal QR key accepted; protected-app timers reset"
+            )
             AppMonitorService.refreshActiveOverlay()
             Toast.makeText(this, "All protected apps unlocked. Daily timers reset.", Toast.LENGTH_LONG).show()
         } else if (result.contents != null) {
@@ -66,6 +71,7 @@ class MainActivity : ComponentActivity() {
             AutoLockTheme {
                 var protectedPackages by remember { mutableStateOf(UsageStore.protectedApps(this)) }
                 var monitoring by remember { mutableStateOf(isMonitoringEnabled()) }
+                var previousMonitoring by remember { mutableStateOf<Boolean?>(null) }
                 var usageAccess by remember { mutableStateOf(isUsageAccessEnabled()) }
                 var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
                 var message by remember { mutableStateOf("") }
@@ -83,7 +89,15 @@ class MainActivity : ComponentActivity() {
                 DisposableEffect(owner) {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_RESUME) {
-                            monitoring = isMonitoringEnabled()
+                            val currentMonitoring = isMonitoringEnabled()
+                            if (previousMonitoring != null && previousMonitoring != currentMonitoring) {
+                                AnalyticsStore.getInstance(this@MainActivity).recordEvent(
+                                    eventType = "MONITORING_CHANGED",
+                                    reason = if (currentMonitoring) "Accessibility monitoring enabled" else "Accessibility monitoring disabled"
+                                )
+                            }
+                            previousMonitoring = currentMonitoring
+                            monitoring = currentMonitoring
                             usageAccess = isUsageAccessEnabled()
                             protectedPackages = UsageStore.protectedApps(this@MainActivity)
                             refresh++
@@ -184,6 +198,11 @@ class MainActivity : ComponentActivity() {
                     },
                     onLockNow = { pkg ->
                         UsageStore.setManuallyLocked(this, pkg, true)
+                        AnalyticsStore.getInstance(this).recordEvent(
+                            eventType = "MANUAL_LOCK",
+                            packageName = pkg,
+                            reason = "User selected Lock now"
+                        )
                         AppMonitorService.refreshActiveOverlay()
                         refresh++
                         message = "App locked. Scan the universal QR key to unlock all protected apps."

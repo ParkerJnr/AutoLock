@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">AutoLock</string>
     <string name="accessibility_service_label">AutoLock app monitoring</string>
-    <string name="accessibility_service_description">Detects when WhatsApp is in the foreground so AutoLock can count usage and show its visible lock screen after the allowance expires. Does not read screen content or send data anywhere.</string>
+    <string name="accessibility_service_description">Detects when a selected app is in the foreground so AutoLock can count its usage and show a visible lock screen after its allowance expires. Does not read screen content or send data anywhere.</string>
 </resources>

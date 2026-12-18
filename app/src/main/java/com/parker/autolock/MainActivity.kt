@@ -549,96 +549,103 @@ private fun HomeDashboard(
     }
     val statusColor = if (monitoring && usageAccess) MaterialTheme.colorScheme.primary else Color(0xFFFFC36B)
 
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("AutoLock", fontSize = 27.sp, fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.5).sp)
-                Text("App protection", color = Color(0xFFADB5AA), fontSize = 12.sp)
-            }
-            Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF10251B)) {
-                Box(Modifier.padding(13.dp)) {
-                    Icon(Icons.Outlined.Security, contentDescription = "AutoLock protection",
-                        tint = MaterialTheme.colorScheme.primary)
+        item(key = "dashboard_header") {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("AutoLock", fontSize = 27.sp, fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.5).sp)
+                    Text("App protection", color = Color(0xFFADB5AA), fontSize = 12.sp)
                 }
-            }
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF102018)),
-            shape = RoundedCornerShape(26.dp)
-        ) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(shape = RoundedCornerShape(50), color = if (monitoring) Color(0xFF17452F) else Color(0xFF49351B)) {
-                        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(7.dp).background(statusColor, RoundedCornerShape(50)))
-                            Text(if (monitoring) "MONITORING ON" else "MONITORING OFF",
-                                color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        }
+                Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF10251B)) {
+                    Box(Modifier.padding(13.dp)) {
+                        Icon(Icons.Outlined.Security, contentDescription = "AutoLock protection",
+                            tint = MaterialTheme.colorScheme.primary)
                     }
-                    Spacer(Modifier.weight(1f))
-                    Icon(Icons.Outlined.Security, contentDescription = null, tint = statusColor)
-                }
-                Text(
-                    when {
-                        !monitoring -> "Protection is off"
-                        !usageAccess -> "Almost ready"
-                        else -> "Protection is active"
-                    },
-                    fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White
-                )
-                if (!monitoring || !usageAccess) {
-                    Text(
-                        if (!monitoring) "Enable Accessibility to start." else "Grant Usage Access for accurate tracking.",
-                        color = Color(0xFFB7C4BA), fontSize = 12.sp
-                    )
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    DashboardStat(selectedApps.size.toString(), "PROTECTED APPS", Modifier.weight(1f))
-                    DashboardStat(lockedCount.toString(), "CURRENTLY LOCKED", Modifier.weight(1f))
-                }
-                if (!monitoring || !usageAccess) {
-                    Button(
-                        onClick = if (!monitoring) onMonitoring else onUsageAccess,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (!monitoring) "Enable monitoring" else "Grant Usage Access") }
                 }
             }
         }
 
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Protected apps", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+        item(key = "protection_status") {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF102018)),
+                shape = RoundedCornerShape(26.dp)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(shape = RoundedCornerShape(50), color = if (monitoring) Color(0xFF17452F) else Color(0xFF49351B)) {
+                            Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(7.dp).background(statusColor, RoundedCornerShape(50)))
+                                Text(if (monitoring) "MONITORING ON" else "MONITORING OFF",
+                                    color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Icon(Icons.Outlined.Security, contentDescription = null, tint = statusColor)
+                    }
+                    Text(
+                        when {
+                            !monitoring -> "Protection is off"
+                            !usageAccess -> "Almost ready"
+                            else -> "Protection is active"
+                        },
+                        fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White
+                    )
+                    if (!monitoring || !usageAccess) {
+                        Text(
+                            if (!monitoring) "Enable Accessibility to start." else "Grant Usage Access for accurate tracking.",
+                            color = Color(0xFFB7C4BA), fontSize = 12.sp
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        DashboardStat(selectedApps.size.toString(), "PROTECTED APPS", Modifier.weight(1f))
+                        DashboardStat(lockedCount.toString(), "CURRENTLY LOCKED", Modifier.weight(1f))
+                    }
+                    if (!monitoring || !usageAccess) {
+                        Button(
+                            onClick = if (!monitoring) onMonitoring else onUsageAccess,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (!monitoring) "Enable monitoring" else "Grant Usage Access") }
+                    }
+                }
             }
-            TextButton(onClick = onPickApps) { Text("＋ Add apps") }
+        }
+
+        item(key = "protected_apps_header") {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Protected apps", fontSize = 19.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f))
+                TextButton(onClick = onPickApps) { Text("＋ Add apps") }
+            }
         }
 
         if (selectedApps.isEmpty()) {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151B17)),
-                shape = RoundedCornerShape(22.dp)) {
-                Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Outlined.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(30.dp))
-                    Text("Nothing protected yet", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Text("Choose the apps you want AutoLock to monitor. Each app gets its own daily limit.",
-                        color = Color(0xFFADB5AA), fontSize = 13.sp, lineHeight = 19.sp)
-                    Button(onClick = onPickApps, modifier = Modifier.fillMaxWidth()) { Text("Choose apps") }
+            item(key = "empty_protected_apps") {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151B17)),
+                    shape = RoundedCornerShape(22.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Outlined.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(30.dp))
+                        Text("Nothing protected yet", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("Choose the apps you want AutoLock to monitor. Each app gets its own daily limit.",
+                            color = Color(0xFFADB5AA), fontSize = 13.sp, lineHeight = 19.sp)
+                        Button(onClick = onPickApps, modifier = Modifier.fillMaxWidth()) { Text("Choose apps") }
+                    }
                 }
             }
         } else {
-            selectedApps.forEach { app ->
+            items(selectedApps, key = { it.packageName }) { app ->
                 ProtectedAppCard(
                     app = app,
                     onSave = { onSaveLimit(app.packageName, it) },
@@ -649,25 +656,27 @@ private fun HomeDashboard(
         }
 
         if (updateInfo != null) {
-            UpdateCard(
-                updateInfo = updateInfo,
-                checkMessage = updateCheckMessage,
-                progress = updateProgress,
-                downloading = updateDownloading,
-                downloadComplete = updateDownloadComplete,
-                downloadFailed = updateDownloadFailed,
-                onDownload = onDownloadUpdate,
-                onInstall = onInstallUpdate
-            )
+            item(key = "update_card") {
+                UpdateCard(
+                    updateInfo = updateInfo,
+                    checkMessage = updateCheckMessage,
+                    progress = updateProgress,
+                    downloading = updateDownloading,
+                    downloadComplete = updateDownloadComplete,
+                    downloadFailed = updateDownloadFailed,
+                    onDownload = onDownloadUpdate,
+                    onInstall = onInstallUpdate
+                )
+            }
         }
 
         if (message.isNotBlank()) {
-            Text(message, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
+            item(key = "dashboard_message") {
+                Text(message, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
+            }
         }
- 
     }
 }
-
 @Composable
 private fun DashboardStat(value: String, label: String, modifier: Modifier = Modifier) {
     Column(modifier.background(Color(0xFF172D21), RoundedCornerShape(16.dp)).padding(13.dp),

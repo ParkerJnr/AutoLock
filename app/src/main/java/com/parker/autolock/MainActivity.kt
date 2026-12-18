@@ -38,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -52,6 +53,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.print.PrintHelper
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
@@ -81,13 +85,25 @@ class MainActivity : ComponentActivity() {
                 var monitoringEnabled by remember { mutableStateOf(isMonitoringEnabled()) }
                 var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
                 var setupMessage by remember { mutableStateOf("") }
+                val lifecycleOwner = LocalLifecycleOwner.current
+
+                // Refresh immediately when returning from Android Settings, but avoid
+                // rebuilding the whole dashboard every second.
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            remaining = UsageStore.remainingMillis(this@MainActivity)
+                            monitoringEnabled = isMonitoringEnabled()
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
 
                 LaunchedEffect(Unit) {
                     while (true) {
+                        delay(15_000L)
                         remaining = UsageStore.remainingMillis(this@MainActivity)
-                        dailyLimit = UsageStore.dailyLimitMinutes(this@MainActivity)
-                        monitoringEnabled = isMonitoringEnabled()
-                        delay(1_000L)
                     }
                 }
 
@@ -135,17 +151,19 @@ class MainActivity : ComponentActivity() {
 
     private fun createQrBitmap(payload: String): Bitmap {
         val matrix = MultiFormatWriter().encode(payload, BarcodeFormat.QR_CODE, 720, 720)
-        val bitmap = Bitmap.createBitmap(720, 720, Bitmap.Config.ARGB_8888)
-        for (x in 0 until 720) {
-            for (y in 0 until 720) {
-                bitmap.setPixel(
-                    x,
-                    y,
+        val width = matrix.width
+        val height = matrix.height
+        val pixels = IntArray(width * height)
+        for (y in 0 until height) {
+            val rowOffset = y * width
+            for (x in 0 until width) {
+                pixels[rowOffset + x] =
                     if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
-                )
             }
         }
-        return bitmap
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+            setPixels(pixels, 0, width, 0, 0, width, height)
+        }
     }
 
     private fun isMonitoringEnabled(): Boolean {

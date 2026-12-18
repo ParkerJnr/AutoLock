@@ -359,8 +359,14 @@ private fun ProtectedAppCard(app: InstalledApp, onSave: (Int) -> Unit, onLock: (
     var limit by remember(app.packageName) {
         mutableIntStateOf(UsageStore.appDailyLimitMinutes(context, app.packageName))
     }
+    var savedLimit by remember(app.packageName) {
+        mutableIntStateOf(UsageStore.appDailyLimitMinutes(context, app.packageName))
+    }
     var lastHapticLimit by remember(app.packageName) { mutableIntStateOf(limit) }
     val remaining = UsageStore.appRemainingMillis(context, app.packageName)
+    val used = UsageStore.appUsedMillis(context, app.packageName)
+    val allowedMillis = savedLimit.toLong() * 60_000L
+    val progress = if (allowedMillis > 0L) (remaining.toFloat() / allowedMillis).coerceIn(0f, 1f) else 0f
     val manuallyLocked = UsageStore.isManuallyLocked(context, app.packageName)
     val timedOut = remaining <= 0L
 
@@ -369,7 +375,6 @@ private fun ProtectedAppCard(app: InstalledApp, onSave: (Int) -> Unit, onLock: (
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(app.label, fontWeight = FontWeight.Bold)
-                    val used = UsageStore.appUsedMillis(context, app.packageName)
                     Text(
                         when {
                             manuallyLocked -> "Locked manually"
@@ -383,7 +388,14 @@ private fun ProtectedAppCard(app: InstalledApp, onSave: (Int) -> Unit, onLock: (
                 }
                 Icon(Icons.Outlined.Security, contentDescription = "Protected app")
             }
-            Text("Daily limit: $limit minutes", color = Color(0xFFADB5AA), fontSize = 12.sp)
+            Text("Saved daily limit: $savedLimit minutes", color = Color(0xFFADB5AA), fontSize = 12.sp)
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = Color(0xFF394139)
+            )
+            Text("New limit: $limit minutes", color = Color(0xFFADB5AA), fontSize = 12.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = {
                     limit = 2
@@ -405,7 +417,13 @@ private fun ProtectedAppCard(app: InstalledApp, onSave: (Int) -> Unit, onLock: (
                 steps = 0
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onSave(limit) }, modifier = Modifier.weight(1f)) { Text("Save limit") }
+                Button(
+                    onClick = {
+                        onSave(limit)
+                        savedLimit = limit
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Save limit") }
                 OutlinedButton(onClick = onLock, modifier = Modifier.weight(1f)) { Text("Lock now") }
             }
         }

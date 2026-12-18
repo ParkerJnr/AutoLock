@@ -42,6 +42,7 @@ internal fun ActivityScreen(
     sessions: List<UsageSessionEntity>,
     filter: String,
     onFilterChange: (String) -> Unit,
+    appLabels: Map<String, String>,
     modifier: Modifier = Modifier
 ) {
     val filters = listOf("All", "Usage", "Automatic locks", "Manual locks", "QR unlocks", "Monitoring")
@@ -55,18 +56,39 @@ internal fun ActivityScreen(
         } ?: return@mapNotNull null
         ActivityTimelineItem("event-${event.id}", event.timestampMillis, title, event.packageName, event.reason)
     }
-    val usageItems = sessions.map { session ->
-        val duration = session.durationMillis.coerceAtLeast(0L)
-        val mins = duration / 60_000L
-        val secs = (duration % 60_000L) / 1_000L
-        ActivityTimelineItem(
-            "usage-${session.id}",
-            session.startedAtMillis,
-            "Protected app usage",
-            session.packageName,
-            "Recorded ${mins}m ${secs}s"
-        )
-    }
+    // The monitor writes short accounting segments. Merge neighbouring
+    // segments for the same app into readable timeline entries.
+    val usageItems = sessions
+        .sortedBy { it.startedAtMillis }
+        .fold(mutableListOf<MutableList<UsageSessionEntity>>()) { groups, session ->
+            val previous = groups.lastOrNull()
+            val previousEnd = previous?.lastOrNull()?.endedAtMillis
+                ?: previous?.lastOrNull()?.let { it.startedAtMillis + it.durationMillis }
+            if (previous != null &&
+                previous.last().packageName == session.packageName &&
+                previous.last().localDate == session.localDate &&
+                previousEnd != null &&
+                session.startedAtMillis - previousEnd in 0L..45_000L
+            ) {
+                previous.add(session)
+            } else {
+                groups.add(mutableListOf(session))
+            }
+            groups
+        }
+        .map { group ->
+            val first = group.first()
+            val duration = group.sumOf { it.durationMillis.coerceAtLeast(0L) }
+            val mins = duration / 60_000L
+            val secs = (duration % 60_000L) / 1_000L
+            ActivityTimelineItem(
+                "usage-${first.id}",
+                first.startedAtMillis,
+                "Protected app usage",
+                first.packageName,
+                "Recorded ${mins}m ${secs}s"
+            )
+        }
     val allItems = (eventItems + usageItems).filter { item ->
         when (filter) {
             "Usage" -> item.key.startsWith("usage-")
@@ -124,7 +146,7 @@ internal fun ActivityScreen(
                                 Text(time, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
                             }
                             if (!item.packageName.isNullOrBlank()) {
-                                Text(item.packageName, color = Color(0xFFD7DED3), fontSize = 12.sp)
+                                Text(appLabels[item.packageName] ?: item.packageName, color = Color(0xFFD7DED3), fontSize = 12.sp)
                             }
                             if (item.detail.isNotBlank()) {
                                 Text(item.detail, color = Color(0xFFADB5AA), fontSize = 12.sp)

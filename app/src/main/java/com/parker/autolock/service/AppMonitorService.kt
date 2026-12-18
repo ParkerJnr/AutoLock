@@ -22,6 +22,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.parker.autolock.MainActivity
 import com.parker.autolock.UsageStore
+import com.parker.autolock.data.AnalyticsStore
 
 /**
  * Counts actual foreground time using Android usage events when the user grants
@@ -39,6 +40,10 @@ class AppMonitorService : AccessibilityService() {
     private var usageAccessGranted = false
     private var lastUsageQueryWallTime = 0L
     private var lastAccountedUptime = 0L
+    private var pendingAnalyticsPackage: String? = null
+    private var pendingAnalyticsMillis = 0L
+    private var lastLoggedLockPackage: String? = null
+    private val analytics by lazy { AnalyticsStore.getInstance(this) }
 
     private val usageTicker = object : Runnable {
         override fun run() {
@@ -125,8 +130,26 @@ class AppMonitorService : AccessibilityService() {
             packageName in UsageStore.protectedApps(this)
         ) {
             UsageStore.addAppUsage(this, packageName, delta)
+            if (pendingAnalyticsPackage != null && pendingAnalyticsPackage != packageName) {
+                flushAnalyticsUsage()
+            }
+            pendingAnalyticsPackage = packageName
+            pendingAnalyticsMillis += delta
+            if (pendingAnalyticsMillis >= ANALYTICS_FLUSH_INTERVAL_MS) {
+                flushAnalyticsUsage()
+            }
         }
         lastAccountedUptime = nowUptime
+    }
+
+    private fun flushAnalyticsUsage() {
+        val pkg = pendingAnalyticsPackage
+        val duration = pendingAnalyticsMillis
+        if (pkg != null && duration > 0L) {
+            analytics.recordUsage(pkg, duration, System.currentTimeMillis())
+        }
+        pendingAnalyticsPackage = null
+        pendingAnalyticsMillis = 0L
     }
 
     private fun setActivePackage(nextPackage: String?) {
@@ -142,7 +165,9 @@ class AppMonitorService : AccessibilityService() {
 
         if (normalized != activePackage) {
             accountCurrentUsage(SystemClock.uptimeMillis())
+            flushAnalyticsUsage()
             activePackage = normalized
+            lastLoggedLockPackage = null
             refreshLockOverlay()
         }
     }
@@ -183,8 +208,18 @@ class AppMonitorService : AccessibilityService() {
         }
         val packageName = activePackage
         if (packageName != null && UsageStore.isAppLocked(this, packageName)) {
+            if (lastLoggedLockPackage != packageName) {
+                val manual = UsageStore.isManuallyLocked(this, packageName)
+                analytics.recordEvent(
+                    eventType = "AUTO_LOCK",
+                    packageName = packageName,
+                    reason = if (manual) "Manual lock activated" else "Daily usage limit reached"
+                )
+                lastLoggedLockPackage = packageName
+            }
             showLockOverlay(packageName)
         } else {
+            lastLoggedLockPackage = null
             removeLockOverlay()
         }
     }
@@ -285,6 +320,8 @@ class AppMonitorService : AccessibilityService() {
 
     override fun onInterrupt() {
         handler.removeCallbacks(usageTicker)
+        accountCurrentUsage(SystemClock.uptimeMillis())
+        flushAnalyticsUsage()
         activePackage = null
         openingDashboard = false
         removeLockOverlay()
@@ -292,6 +329,8 @@ class AppMonitorService : AccessibilityService() {
 
     override fun onDestroy() {
         handler.removeCallbacks(usageTicker)
+        accountCurrentUsage(SystemClock.uptimeMillis())
+        flushAnalyticsUsage()
         removeLockOverlay()
         if (activeService === this) activeService = null
         super.onDestroy()
@@ -299,6 +338,7 @@ class AppMonitorService : AccessibilityService() {
 
     companion object {
         private const val POLL_INTERVAL_MS = 1_000L
+        private const val ANALYTICS_FLUSH_INTERVAL_MS = 15_000L
         private const val INITIAL_LOOKBACK_MS = 24L * 60L * 60L * 1_000L
         @Volatile private var activeService: AppMonitorService? = null
 

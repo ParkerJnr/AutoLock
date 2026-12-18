@@ -20,6 +20,21 @@ android {
         versionName = if (autoLockBuildNumber == "0") "0.3.0" else "0.3.$autoLockBuildNumber"
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file("autolock-release.jks")
+            storePassword = System.getenv("AUTOLOCK_STORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("AUTOLOCK_KEY_ALIAS") ?: ""
+            keyPassword = System.getenv("AUTOLOCK_KEY_PASSWORD") ?: ""
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
     buildFeatures { compose = true }
 
     compileOptions {

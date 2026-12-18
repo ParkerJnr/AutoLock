@@ -371,6 +371,7 @@ private fun AutoLockThemeContent(
 
     var selectedTab by remember { mutableStateOf("Home") }
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var activityItems by remember { mutableStateOf(emptyList<com.parker.autolock.data.ActivityEventEntity>()) }
     var usageSessions by remember { mutableStateOf(emptyList<com.parker.autolock.data.UsageSessionEntity>()) }
     var activityFilter by remember { mutableStateOf("All") }
@@ -462,25 +463,25 @@ private fun AutoLockThemeContent(
                 onOpenUsageAccess = onUsageAccess,
                 onExportHistory = {
                     coroutineScope.launch {
-                        val csv = runCatching { AnalyticsStore.getInstance(this).exportHistoryCsv() }
+                        val csv = runCatching { AnalyticsStore.getInstance(context).exportHistoryCsv() }
                             .getOrElse { "Unable to export AutoLock history." }
                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/csv"
                             putExtra(Intent.EXTRA_SUBJECT, "AutoLock analytics history")
                             putExtra(Intent.EXTRA_TEXT, csv)
                         }
-                        this@MainActivity.startActivity(Intent.createChooser(shareIntent, "Export AutoLock history"))
+                        context.startActivity(Intent.createChooser(shareIntent, "Export AutoLock history"))
                     }
                 },
                 onClearHistory = {
                     lifecycleScope.launch {
-                        runCatching { AnalyticsStore.getInstance(this).clearHistory() }
+                        runCatching { AnalyticsStore.getInstance(context).clearHistory() }
                             .onSuccess {
                                 refresh = refresh + 1
-                                Toast.makeText(this@MainActivity, "Analytics history cleared.", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Analytics history cleared.", Toast.LENGTH_SHORT).show()
                             }
                             .onFailure {
-                                Toast.makeText(this@MainActivity, "Couldn't clear analytics history.", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "Couldn't clear analytics history.", Toast.LENGTH_LONG).show()
                             }
                     }
                 },

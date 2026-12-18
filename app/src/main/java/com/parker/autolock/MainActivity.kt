@@ -754,6 +754,7 @@ private fun ProtectedAppCard(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    var expanded by remember(app.packageName) { mutableStateOf(false) }
     var limit by remember(app.packageName) {
         mutableIntStateOf(UsageStore.appDailyLimitMinutes(context, app.packageName))
     }
@@ -765,68 +766,86 @@ private fun ProtectedAppCard(
     val remaining = UsageStore.appRemainingMillis(context, app.packageName)
     val used = UsageStore.appUsedMillis(context, app.packageName)
     val allowedMillis = savedLimit.toLong() * 60_000L
-    val progress = if (allowedMillis > 0L) (remaining.toFloat() / allowedMillis).coerceIn(0f, 1f) else 0f
+    val progress = if (allowedMillis > 0L) (used.toFloat() / allowedMillis).coerceIn(0f, 1f) else 0f
     val manuallyLocked = UsageStore.isManuallyLocked(context, app.packageName)
     val timedOut = remaining <= 0L
+    val locked = manuallyLocked || timedOut
 
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202620)), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF151B17)),
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp)
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(app.label, fontWeight = FontWeight.Bold)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(app.label, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text(
                         when {
                             manuallyLocked -> "Locked manually"
                             timedOut -> "Daily limit reached"
                             else -> "${UsageStore.formatDuration(remaining)} remaining today"
                         },
-                        color = if (manuallyLocked || timedOut) Color(0xFFFFB4AB) else MaterialTheme.colorScheme.primary,
+                        color = if (locked) Color(0xFFFFB4AB) else MaterialTheme.colorScheme.primary,
                         fontSize = 12.sp
                     )
-                    Text("Used today: ${UsageStore.formatDuration(used)}", color = Color(0xFFADB5AA), fontSize = 11.sp)
                 }
-                Icon(Icons.Outlined.Security, contentDescription = "Protected app")
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (locked) Color(0xFF3A2423) else Color(0xFF173426)
+                ) {
+                    Text(if (locked) "LOCKED" else "ACTIVE",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        color = if (locked) Color(0xFFFFB4AB) else MaterialTheme.colorScheme.primary,
+                        fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                }
             }
-            Text("Saved daily limit: $savedLimit minutes", color = Color(0xFFADB5AA), fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Used today · ${UsageStore.formatDuration(used)}", color = Color(0xFFADB5AA), fontSize = 11.sp)
+                Text("Limit · ${savedLimit}m", color = Color(0xFFADB5AA), fontSize = 11.sp)
+            }
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = Color(0xFF394139)
+                color = if (locked) Color(0xFFFF8A80) else MaterialTheme.colorScheme.primary,
+                trackColor = Color(0xFF29332C)
             )
-            Text("New limit: $limit minutes", color = Color(0xFFADB5AA), fontSize = 12.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = {
-                    limit = 2
-                    lastHapticLimit = 2
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }) { Text("2 min test") }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { expanded = !expanded }, modifier = Modifier.weight(1f)) {
+                    Text(if (expanded) "Close settings" else "Manage limit")
+                }
+                Button(onClick = onLock, modifier = Modifier.weight(1f)) { Text("Lock now") }
             }
-            Slider(
-                value = limit.toFloat(),
-                onValueChange = { value ->
-                    val nextLimit = value.toInt().coerceIn(2, 480)
-                    limit = nextLimit
-                    if (nextLimit != lastHapticLimit) {
-                        lastHapticLimit = nextLimit
+            if (expanded) {
+                Divider(color = Color(0xFF29332C))
+                Text("Daily limit · $limit minutes", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Slider(
+                    value = limit.toFloat(),
+                    onValueChange = { value ->
+                        val nextLimit = value.toInt().coerceIn(2, 480)
+                        limit = nextLimit
+                        if (nextLimit != lastHapticLimit) {
+                            lastHapticLimit = nextLimit
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                    },
+                    valueRange = 2f..480f,
+                    steps = 0
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = {
+                        limit = 2
+                        lastHapticLimit = 2
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                },
-                valueRange = 2f..480f,
-                steps = 0
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = {
+                    }) { Text("2 min test") }
+                    TextButton(onClick = {
                         onSave(limit)
                         savedLimit = limit
-                    },
-                    modifier = Modifier.weight(1f)
-                ) { Text("Save limit") }
-                OutlinedButton(onClick = onLock, modifier = Modifier.weight(1f)) { Text("Lock now") }
-            }
-            TextButton(onClick = { confirmRemove = true }, modifier = Modifier.align(Alignment.End)) {
-                Text("Remove protection", color = Color(0xFFFFB4AB))
+                    }) { Text("Save limit") }
+                }
+                TextButton(onClick = { confirmRemove = true }, modifier = Modifier.align(Alignment.End)) {
+                    Text("Remove protection", color = Color(0xFFFFB4AB))
+                }
             }
         }
     }
@@ -847,7 +866,6 @@ private fun ProtectedAppCard(
         )
     }
 }
-
 
 @Composable
 private fun UniversalUnlockScreen(

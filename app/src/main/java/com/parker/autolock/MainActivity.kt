@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
                     },
                     onToggleApp = { app, enabled ->
                         protectedPackages = if (enabled) protectedPackages + app.packageName else protectedPackages - app.packageName
-                        UsageStore.setProtectedApps(this, protected)
+                        UsageStore.setProtectedApps(this, protectedPackages)
                         AppMonitorService.refreshActiveOverlay()
                     },
                     onSaveLimit = { pkg, minutes ->
@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
                         selected = protectedPackages,
                         onToggle = { app, enabled ->
                             protectedPackages = if (enabled) protectedPackages + app.packageName else protectedPackages - app.packageName
-                            UsageStore.setProtectedApps(this, protected)
+                            UsageStore.setProtectedApps(this, protectedPackages)
                             AppMonitorService.refreshActiveOverlay()
                         },
                         onDismiss = { pickerOpen = false }

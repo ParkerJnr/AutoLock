@@ -84,14 +84,11 @@ internal fun InsightsScreen(
     val leastUsed = appTotals.lastOrNull()
 
     Column(
-        modifier = modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 22.dp),
+        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("YOUR USAGE", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-            Text("Insights", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text("Real usage recorded on this device. No estimated or backfilled history.", color = Color(0xFFADB5AA), fontSize = 13.sp)
-        }
+        Text("Insights", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.4).sp)
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             periods.forEach { item ->
                 FilterChip(selected = period == item, onClick = { onPeriodChange(item) }, label = { Text(item) })
@@ -111,9 +108,9 @@ internal fun InsightsScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF111713)),
-                    shape = RoundedCornerShape(22.dp)
+                    shape = RoundedCornerShape(18.dp)
                 ) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("MOST & LEAST USED", color = Color.White, fontWeight = FontWeight.SemiBold)
                         if (mostUsed == null) {
                             Text("App rankings will appear after AutoLock records usage.", color = Color(0xFFADB5AA), fontSize = 13.sp)

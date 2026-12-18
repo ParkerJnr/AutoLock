@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AutoLock</string>
-    <string name="accessibility_service_label">AutoLock app monitor</string>
-    <string name="accessibility_service_description">Detects when the selected app is opened so AutoLock can apply its configured access rules. AutoLock does not collect screen content or transmit accessibility data.</string>
+    <string name="accessibility_service_label">AutoLock app monitoring</string>
+    <string name="accessibility_service_description">Detects when WhatsApp is in the foreground so AutoLock can count usage and show its visible lock screen after the allowance expires. Does not read screen content or send data anywhere.</string>
 </resources>

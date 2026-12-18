@@ -33,6 +33,18 @@ interface AnalyticsDao {
     )
     suspend fun appUsageForDay(packageName: String, localDate: String): Long
 
+    @Query("DELETE FROM usage_sessions")
+    suspend fun clearUsageSessions()
+
+    @Query("DELETE FROM activity_events")
+    suspend fun clearActivityEvents()
+
+    @Query("SELECT * FROM usage_sessions ORDER BY startedAtMillis ASC")
+    suspend fun allUsageSessions(): List<UsageSessionEntity>
+
+    @Query("SELECT * FROM activity_events ORDER BY timestampMillis ASC")
+    suspend fun allActivityEvents(): List<ActivityEventEntity>
+
     @Query(
         "SELECT * FROM usage_sessions ORDER BY startedAtMillis DESC LIMIT :limit"
     )

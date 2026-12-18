@@ -136,13 +136,6 @@ class MainActivity : ComponentActivity() {
                         delay(600L)
                     }
                 }
-                LaunchedEffect(Unit) {
-                    while (true) {
-                        delay(5_000L)
-                        refresh++
-                    }
-                }
-
                 AutoLockThemeContent(
                     apps = apps,
                     protectedPackages = protectedPackages,
@@ -380,7 +373,7 @@ private fun AutoLockThemeContent(
     var insightsEvents by remember { mutableStateOf(emptyList<com.parker.autolock.data.ActivityEventEntity>()) }
     var insightsPeriod by remember { mutableStateOf("Today") }
 
-    LaunchedEffect(selectedTab, refresh, historyRefresh) {
+    LaunchedEffect(selectedTab, historyRefresh) {
         if (selectedTab == "Activity") {
             runCatching {
                 val analytics = AnalyticsStore.getInstance(context)
@@ -392,7 +385,7 @@ private fun AutoLockThemeContent(
         }
     }
 
-    LaunchedEffect(selectedTab, refresh, insightsPeriod, historyRefresh) {
+    LaunchedEffect(selectedTab, insightsPeriod, historyRefresh) {
         if (selectedTab == "Insights") {
             runCatching {
                 val (fromMillis, untilMillis) = insightPeriodBounds(insightsPeriod)
@@ -541,9 +534,18 @@ private fun HomeDashboard(
     onRemoveApp: (InstalledApp) -> Unit
 ) {
     val context = LocalContext.current
-    val lockedCount = selectedApps.count {
-        UsageStore.isManuallyLocked(context, it.packageName) ||
-            UsageStore.appRemainingMillis(context, it.packageName) <= 0L
+    var dashboardTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(15_000L)
+            dashboardTick++
+        }
+    }
+    val lockedCount = remember(selectedApps, dashboardTick) {
+        selectedApps.count {
+            UsageStore.isManuallyLocked(context, it.packageName) ||
+                UsageStore.appRemainingMillis(context, it.packageName) <= 0L
+        }
     }
     val statusColor = if (monitoring && usageAccess) MaterialTheme.colorScheme.primary else Color(0xFFFFC36B)
 

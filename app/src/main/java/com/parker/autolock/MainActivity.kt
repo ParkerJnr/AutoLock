@@ -24,6 +24,9 @@ import androidx.compose.material.icons.outlined.QrCode
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.QueryStats
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -342,7 +345,67 @@ private fun AutoLockThemeContent(
         apps.firstOrNull { it.packageName == pkg } ?: InstalledApp(pkg, pkg)
     }.sortedBy { it.label.lowercase() }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    var selectedTab by remember { mutableStateOf("Home") }
+    val context = LocalContext.current
+    var activityItems by remember { mutableStateOf(emptyList<com.parker.autolock.data.ActivityEventEntity>()) }
+    var activityFilter by remember { mutableStateOf("All") }
+
+    LaunchedEffect(selectedTab, refresh) {
+        if (selectedTab == "Activity") {
+            activityItems = runCatching {
+                AnalyticsStore.getInstance(context).recentActivity(200)
+            }.getOrDefault(emptyList())
+        }
+    }
+
+    Scaffold(
+        containerColor = Color(0xFF000000),
+        bottomBar = {
+            NavigationBar(containerColor = Color(0xFF090D0A)) {
+                listOf("Home", "Insights", "Activity", "Unlock", "Settings").forEach { tab ->
+                    NavigationBarItem(
+                        selected = selectedTab == tab,
+                        onClick = { selectedTab = tab },
+                        icon = {
+                            val icon = when (tab) {
+                                "Home" -> Icons.Outlined.Security
+                                "Insights" -> Icons.Outlined.QueryStats
+                                "Activity" -> Icons.Outlined.History
+                                "Unlock" -> Icons.Outlined.QrCode
+                                else -> Icons.Outlined.Settings
+                            }
+                            Icon(icon, contentDescription = tab)
+                        },
+                        label = { Text(tab) },
+                        alwaysShowLabel = true
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        when (selectedTab) {
+            "Activity" -> ActivityScreen(
+                events = activityItems,
+                filter = activityFilter,
+                onFilterChange = { activityFilter = it },
+                modifier = Modifier.padding(innerPadding)
+            )
+            "Insights" -> PlaceholderTab(
+                title = "Insights",
+                description = "Usage charts, daily trends and per-app reports will appear here as AutoLock collects real history.",
+                modifier = Modifier.padding(innerPadding)
+            )
+            "Unlock" -> PlaceholderTab(
+                title = "Universal unlock",
+                description = "Your QR key controls remain on the Home screen for now. The dedicated Unlock screen is the next UI step.",
+                modifier = Modifier.padding(innerPadding)
+            )
+            "Settings" -> PlaceholderTab(
+                title = "Settings",
+                description = "Protection permissions, behaviour, appearance, updates and privacy controls will be organised here next.",
+                modifier = Modifier.padding(innerPadding)
+            )
+            else -> Surface(Modifier.fillMaxSize().padding(innerPadding), color = Color(0xFF000000)) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -436,6 +499,8 @@ private fun AutoLockThemeContent(
             if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
             Text("Usage is stored locally. AutoLock does not read messages or send usage data anywhere.", color = Color(0xFF899187), fontSize = 12.sp)
             Text("AutoLock 0.3.0 · Multi-app protection", color = Color(0xFF899187), fontSize = 11.sp)
+        }
+            }
         }
     }
 }

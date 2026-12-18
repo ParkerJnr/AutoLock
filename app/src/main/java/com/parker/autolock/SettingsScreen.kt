@@ -20,6 +20,8 @@ import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,8 +42,11 @@ internal fun SettingsScreen(
     updateAvailable: Boolean,
     onOpenMonitoring: () -> Unit,
     onOpenUsageAccess: () -> Unit,
+    onExportHistory: () -> Unit,
+    onClearHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var confirmClear by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 22.dp),
@@ -105,6 +110,13 @@ internal fun SettingsScreen(
                 color = Color(0xFFADB5AA), fontSize = 12.sp, lineHeight = 18.sp)
             Text("Analytics history is separate from protected-app selections, daily limits and your QR key.",
                 color = Color(0xFFADB5AA), fontSize = 12.sp, lineHeight = 18.sp)
+            OutlinedButton(onClick = onExportHistory, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Outlined.Analytics, contentDescription = null)
+                Text("  Export history as CSV")
+            }
+            OutlinedButton(onClick = { confirmClear = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Clear analytics history", color = Color(0xFFFFB4AB))
+            }
         }
 
         SettingsGroup(title = "ABOUT", icon = {
@@ -114,6 +126,22 @@ internal fun SettingsScreen(
             Text("Version 0.3.0", color = Color(0xFFADB5AA), fontSize = 12.sp)
             Text("Designed to help you manage time spent in selected apps.", color = Color(0xFFADB5AA), fontSize = 12.sp)
         }
+    }
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Clear analytics history?") },
+            text = { Text("This permanently deletes recorded usage sessions and protection events from this device. Protected apps, daily limits, monitoring settings and your QR key will remain unchanged.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClear = false
+                    onClearHistory()
+                }) { Text("Clear history", color = Color(0xFFFFB4AB)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) { Text("Cancel") }
+            }
+        )
     }
 }
 

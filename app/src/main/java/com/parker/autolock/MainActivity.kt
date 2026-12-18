@@ -52,6 +52,7 @@ import com.journeyapps.barcodescanner.ScanOptions
 import com.parker.autolock.service.AppMonitorService
 import com.parker.autolock.data.AnalyticsStore
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private data class InstalledApp(val packageName: String, val label: String)
 

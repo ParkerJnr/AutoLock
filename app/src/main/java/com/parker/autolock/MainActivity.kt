@@ -2,6 +2,7 @@ package com.parker.autolock
 
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ResolveInfo
 import android.graphics.Bitmap
 import android.provider.Settings
 import android.text.TextUtils
@@ -10,46 +11,23 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.QrCode
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,13 +42,13 @@ import com.journeyapps.barcodescanner.ScanOptions
 import com.parker.autolock.service.AppMonitorService
 import kotlinx.coroutines.delay
 
-class MainActivity : ComponentActivity() {
+private data class InstalledApp(val packageName: String, val label: String)
 
+class MainActivity : ComponentActivity() {
     private val qrScanner = registerForActivityResult(ScanContract()) { result ->
-        val valid = UsageStore.redeemQrKey(this, result.contents)
-        if (valid) {
+        if (UsageStore.redeemQrKey(this, result.contents)) {
             AppMonitorService.refreshActiveOverlay()
-            Toast.makeText(this, "QR key accepted. Today's allowance has been reset.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "All protected apps unlocked. Daily timers reset.", Toast.LENGTH_LONG).show()
         } else if (result.contents != null) {
             Toast.makeText(this, "That QR key is not valid for this AutoLock installation.", Toast.LENGTH_LONG).show()
         }
@@ -80,299 +58,306 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             AutoLockTheme {
-                var dailyLimit by remember { mutableIntStateOf(UsageStore.dailyLimitMinutes(this)) }
-                var remaining by remember { mutableLongStateOf(UsageStore.remainingMillis(this)) }
-                var monitoringEnabled by remember { mutableStateOf(isMonitoringEnabled()) }
+                var protected by remember { mutableStateOf(UsageStore.protectedApps(this)) }
+                var monitoring by remember { mutableStateOf(isMonitoringEnabled()) }
                 var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
-                var setupMessage by remember { mutableStateOf("") }
-                val lifecycleOwner = LocalLifecycleOwner.current
+                var message by remember { mutableStateOf("") }
+                var pickerOpen by remember { mutableStateOf(false) }
+                var refresh by remember { mutableIntStateOf(0) }
+                val apps = remember { loadLaunchableApps() }
+                val owner = LocalLifecycleOwner.current
 
-                // Refresh immediately when returning from Android Settings, but avoid
-                // rebuilding the whole dashboard every second.
-                DisposableEffect(lifecycleOwner) {
+                DisposableEffect(owner) {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_RESUME) {
-                            remaining = UsageStore.remainingMillis(this@MainActivity)
-                            monitoringEnabled = isMonitoringEnabled()
+                            monitoring = isMonitoringEnabled()
+                            protected = UsageStore.protectedApps(this@MainActivity)
+                            refresh++
                         }
                     }
-                    lifecycleOwner.lifecycle.addObserver(observer)
-                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                    owner.lifecycle.addObserver(observer)
+                    onDispose { owner.lifecycle.removeObserver(observer) }
                 }
-
-                LaunchedEffect(remaining) {
-                    // Keep normal dashboard polling light, but show a live countdown
-                    // during the final minute so "0s" means the allowance is exhausted.
+                LaunchedEffect(Unit) {
                     while (true) {
-                        delay(if (remaining in 1L..60_000L) 1_000L else 15_000L)
-                        remaining = UsageStore.remainingMillis(this@MainActivity)
+                        delay(5_000L)
+                        refresh++
                     }
                 }
 
-                AutoLockDashboard(
-                    dailyLimit = dailyLimit,
-                    remaining = remaining,
-                    monitoringEnabled = monitoringEnabled,
-                    hasQrKey = UsageStore.hasQrKey(this),
+                AutoLockThemeContent(
+                    apps = apps,
+                    protectedPackages = protected,
+                    monitoring = monitoring,
+                    hasQr = UsageStore.hasQrKey(this),
                     qrBitmap = qrBitmap,
-                    setupMessage = setupMessage,
-                    onLimitChange = { dailyLimit = it },
-                    onSaveLimit = {
-                        UsageStore.setDailyLimitMinutes(this, dailyLimit)
-                        remaining = UsageStore.remainingMillis(this)
-                        setupMessage = "Daily allowance saved."
-                    },
-                    onEnableMonitoring = {
-                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    },
+                    message = message,
+                    refresh = refresh,
+                    onPickApps = { pickerOpen = true },
+                    onMonitoring = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                     onCreateQr = {
-                        val payload = UsageStore.createNewQrKey(this)
-                        qrBitmap = createQrBitmap(payload)
-                        setupMessage = "New key created. This replaces any older printed key."
+                        qrBitmap = createQrBitmap(UsageStore.createNewQrKey(this))
+                        message = "Universal key created. It unlocks every protected app and replaces the previous key."
                     },
                     onPrintQr = {
-                        qrBitmap?.let { bitmap ->
-                            PrintHelper(this).apply {
-                                scaleMode = PrintHelper.SCALE_MODE_FIT
-                            }.printBitmap("AutoLock printed unlock key", bitmap)
+                        qrBitmap?.let {
+                            PrintHelper(this).apply { scaleMode = PrintHelper.SCALE_MODE_FIT }
+                                .printBitmap("AutoLock universal unlock key", it)
                         }
                     },
                     onScanQr = {
-                        val options = ScanOptions().apply {
+                        qrScanner.launch(ScanOptions().apply {
                             setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                            setPrompt("Scan your printed AutoLock key")
+                            setPrompt("Scan your universal AutoLock unlock key")
                             setBeepEnabled(false)
                             setOrientationLocked(false)
-                        }
-                        qrScanner.launch(options)
+                        })
+                    },
+                    onToggleApp = { app, enabled ->
+                        protected = if (enabled) protected + app.packageName else protected - app.packageName
+                        UsageStore.setProtectedApps(this, protected)
+                        AppMonitorService.refreshActiveOverlay()
+                    },
+                    onSaveLimit = { pkg, minutes ->
+                        UsageStore.setAppDailyLimitMinutes(this, pkg, minutes)
+                        refresh++
+                        AppMonitorService.refreshActiveOverlay()
+                        message = "Daily limit saved."
+                    },
+                    onLockNow = { pkg ->
+                        UsageStore.setManuallyLocked(this, pkg, true)
+                        AppMonitorService.refreshActiveOverlay()
+                        refresh++
+                        message = "App locked. Scan the universal QR key to unlock all protected apps."
                     }
                 )
+
+                if (pickerOpen) {
+                    AppPickerDialog(
+                        apps = apps,
+                        selected = protected,
+                        onToggle = { app, enabled ->
+                            protected = if (enabled) protected + app.packageName else protected - app.packageName
+                            UsageStore.setProtectedApps(this, protected)
+                            AppMonitorService.refreshActiveOverlay()
+                        },
+                        onDismiss = { pickerOpen = false }
+                    )
+                }
             }
         }
     }
 
+    private fun loadLaunchableApps(): List<InstalledApp> {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val activities: List<ResolveInfo> = packageManager.queryIntentActivities(intent, 0)
+        return activities.mapNotNull { info ->
+            val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
+            if (pkg == packageName) return@mapNotNull null
+            InstalledApp(pkg, info.loadLabel(packageManager).toString())
+        }.distinctBy { it.packageName }.sortedBy { it.label.lowercase() }
+    }
+
     private fun createQrBitmap(payload: String): Bitmap {
         val matrix = MultiFormatWriter().encode(payload, BarcodeFormat.QR_CODE, 720, 720)
-        val width = matrix.width
-        val height = matrix.height
-        val pixels = IntArray(width * height)
-        for (y in 0 until height) {
-            val rowOffset = y * width
-            for (x in 0 until width) {
-                pixels[rowOffset + x] =
-                    if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
-            }
+        val w = matrix.width
+        val h = matrix.height
+        val pixels = IntArray(w * h)
+        for (y in 0 until h) for (x in 0 until w) {
+            pixels[y * w + x] = if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
         }
-        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
-            setPixels(pixels, 0, width, 0, 0, width, height)
+        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
+            setPixels(pixels, 0, w, 0, 0, w, h)
         }
     }
 
     private fun isMonitoringEnabled(): Boolean {
         val expected = ComponentName(this, AppMonitorService::class.java)
-        val enabled = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ) ?: return false
-
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
         val splitter = TextUtils.SimpleStringSplitter(':')
         splitter.setString(enabled)
         while (splitter.hasNext()) {
-            val component = ComponentName.unflattenFromString(splitter.next()) ?: continue
-            if (component == expected) return true
+            if (ComponentName.unflattenFromString(splitter.next()) == expected) return true
         }
         return false
-    }
-    @Deprecated("Deprecated by Android; retained for older activity integrations.")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
     }
 }
 
 @Composable
 private fun AutoLockTheme(content: @Composable () -> Unit) {
-    val colors = darkColorScheme(
-        primary = Color(0xFFB8F36B),
-        background = Color(0xFF090B09),
-        surface = Color(0xFF151915),
-        onBackground = Color(0xFFF2F4EF),
-        onSurface = Color(0xFFF2F4EF)
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Color(0xFFB8F36B),
+            background = Color(0xFF090B09),
+            surface = Color(0xFF151915),
+            onBackground = Color(0xFFF2F4EF),
+            onSurface = Color(0xFFF2F4EF)
+        ),
+        content = content
     )
-    MaterialTheme(colorScheme = colors, content = content)
 }
 
 @Composable
-private fun AutoLockDashboard(
-    dailyLimit: Int,
-    remaining: Long,
-    monitoringEnabled: Boolean,
-    hasQrKey: Boolean,
+private fun AppPickerDialog(
+    apps: List<InstalledApp>,
+    selected: Set<String>,
+    onToggle: (InstalledApp, Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Choose apps to protect") },
+        text = {
+            if (apps.isEmpty()) Text("No launchable apps were found.")
+            else LazyColumn(Modifier.height(420.dp)) {
+                items(apps, key = { it.packageName }) { app ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = app.packageName in selected, onCheckedChange = { onToggle(app, it) })
+                        Column(Modifier.weight(1f)) {
+                            Text(app.label, fontWeight = FontWeight.SemiBold)
+                            Text(app.packageName, color = Color(0xFF899187), fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
+    )
+}
+
+@Composable
+private fun AutoLockThemeContent(
+    apps: List<InstalledApp>,
+    protectedPackages: Set<String>,
+    monitoring: Boolean,
+    hasQr: Boolean,
     qrBitmap: Bitmap?,
-    setupMessage: String,
-    onLimitChange: (Int) -> Unit,
-    onSaveLimit: () -> Unit,
-    onEnableMonitoring: () -> Unit,
+    message: String,
+    refresh: Int,
+    onPickApps: () -> Unit,
+    onMonitoring: () -> Unit,
     onCreateQr: () -> Unit,
     onPrintQr: () -> Unit,
-    onScanQr: () -> Unit
+    onScanQr: () -> Unit,
+    onToggleApp: (InstalledApp, Boolean) -> Unit,
+    onSaveLimit: (String, Int) -> Unit,
+    onLockNow: (String) -> Unit
 ) {
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
+    @Suppress("UNUSED_VARIABLE") val refreshTrigger = refresh
+    val selectedApps = protectedPackages.map { pkg ->
+        apps.firstOrNull { it.packageName == pkg } ?: InstalledApp(pkg, pkg)
+    }.sortedBy { it.label.lowercase() }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(22.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
-                    Text(
-                        text = "AUTOLOCK",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp
-                    )
-                    Text(
-                        text = "Your time. Your rules.",
-                        fontSize = 25.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text("AUTOLOCK", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text("Your time. Your rules.", fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 }
-                Surface(
-                    shape = RoundedCornerShape(15.dp),
-                    color = MaterialTheme.colorScheme.surface
-                ) {
+                Surface(shape = RoundedCornerShape(15.dp), color = MaterialTheme.colorScheme.surface) {
                     Box(Modifier.padding(12.dp)) {
-                        androidx.compose.material3.Icon(
-                            imageVector = Icons.Outlined.Security,
-                            contentDescription = "AutoLock security"
-                        )
+                        Icon(Icons.Outlined.Security, contentDescription = "AutoLock security")
                     }
                 }
             }
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        "WHATSAPP PROTECTION",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.5.sp
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Icon(
-                            imageVector = Icons.Outlined.Lock,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            if (remaining <= 0L) "  Allowance used" else "  ${UsageStore.formatDuration(remaining)} remaining",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 18.sp
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("PROTECTED APPS", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text("Choose installed apps. Each app has its own daily timer; one QR key unlocks them all.", color = Color(0xFFADB5AA), fontSize = 14.sp, lineHeight = 20.sp)
+                    Button(onClick = onPickApps, modifier = Modifier.fillMaxWidth()) { Text("＋  Add or remove apps") }
+                    if (selectedApps.isEmpty()) Text("No apps selected yet.", color = Color(0xFFADB5AA))
+                    selectedApps.forEach { app ->
+                        ProtectedAppCard(
+                            app = app,
+                            onSave = { onSaveLimit(app.packageName, it) },
+                            onLock = { onLockNow(app.packageName) }
                         )
                     }
                     Text(
-                        if (monitoringEnabled) "Accessibility monitoring is enabled." else "Monitoring is not enabled yet. Android requires you to switch it on manually.",
-                        color = Color(0xFFADB5AA),
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp
+                        if (monitoring) "Accessibility monitoring is enabled." else "Monitoring is not enabled. Switch on AutoLock in Android Accessibility settings.",
+                        color = if (monitoring) MaterialTheme.colorScheme.primary else Color(0xFFADB5AA),
+                        fontSize = 13.sp
                     )
-                    Text("Daily allowance: ${UsageStore.formatDuration(dailyLimit * 60_000L)}")
-                    Slider(
-                        value = dailyLimit.toFloat(),
-                        onValueChange = { onLimitChange(it.toInt().coerceIn(15, 480)) },
-                        valueRange = 15f..480f,
-                        steps = 14
-                    )
-                    Text(
-                        "Move the slider to choose between 15 minutes and 8 hours per day.",
-                        color = Color(0xFFADB5AA),
-                        fontSize = 12.sp
-                    )
-                    Button(onClick = onSaveLimit, modifier = Modifier.fillMaxWidth()) {
-                        Text("Save daily allowance")
-                    }
-                    OutlinedButton(onClick = onEnableMonitoring, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (monitoringEnabled) "Open accessibility settings" else "Enable AutoLock monitoring")
+                    OutlinedButton(onClick = onMonitoring, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (monitoring) "Open accessibility settings" else "Enable AutoLock monitoring")
                     }
                 }
             }
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text("PRINTED QR KEY", fontWeight = FontWeight.Bold)
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("UNIVERSAL QR UNLOCK KEY", fontWeight = FontWeight.Bold)
                     Text(
-                        if (hasQrKey) "An unlock key is registered on this phone. Creating another key replaces the old one."
-                        else "Create a private QR key, then print it and keep it somewhere safe.",
-                        color = Color(0xFFADB5AA),
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp
+                        if (hasQr) "Your one registered key unlocks every protected app and resets all their daily timers."
+                        else "Create one private QR key. Scanning it later unlocks every protected app at once.",
+                        color = Color(0xFFADB5AA), fontSize = 14.sp, lineHeight = 20.sp
                     )
                     Button(onClick = onCreateQr, modifier = Modifier.fillMaxWidth()) {
-                        androidx.compose.material3.Icon(Icons.Outlined.QrCode, contentDescription = null)
-                        Text("  Create or replace QR key")
+                        Icon(Icons.Outlined.QrCode, contentDescription = null)
+                        Text("  Create or replace universal QR")
                     }
                     if (qrBitmap != null) {
                         Image(
                             bitmap = qrBitmap.asImageBitmap(),
-                            contentDescription = "AutoLock QR unlock key",
-                            modifier = Modifier
-                                .align(Alignment.CenterHorizontally)
-                                .size(220.dp)
-                                .background(Color.White, RoundedCornerShape(12.dp))
-                                .padding(8.dp)
+                            contentDescription = "Universal AutoLock QR key",
+                            modifier = Modifier.align(Alignment.CenterHorizontally).size(220.dp)
+                                .background(Color.White, RoundedCornerShape(12.dp)).padding(8.dp)
                         )
-                        OutlinedButton(onClick = onPrintQr, modifier = Modifier.fillMaxWidth()) {
-                            Text("Print QR key")
-                        }
+                        OutlinedButton(onClick = onPrintQr, modifier = Modifier.fillMaxWidth()) { Text("Print QR key") }
                     }
                     OutlinedButton(onClick = onScanQr, modifier = Modifier.fillMaxWidth()) {
-                        androidx.compose.material3.Icon(
-                            imageVector = Icons.Outlined.QrCodeScanner,
-                            contentDescription = null
-                        )
-                        Text("  Scan printed key to reset allowance")
+                        Icon(Icons.Outlined.QrCodeScanner, contentDescription = null)
+                        Text("  Scan QR to unlock all apps")
                     }
-                    Text(
-                        "Security note: the QR is a reusable physical key. Anyone who photographs or copies it can use it. Replacing the key invalidates the previous print.",
-                        color = Color(0xFFADB5AA),
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp
-                    )
+                    Text("The QR is a reusable physical key. Anyone who copies it can use it. Creating a replacement invalidates the previous print.", color = Color(0xFFADB5AA), fontSize = 12.sp, lineHeight = 18.sp)
                 }
             }
 
-            if (setupMessage.isNotBlank()) {
-                Text(setupMessage, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
-            }
+            if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
+            Text("Usage is stored locally. AutoLock does not read messages or send usage data anywhere.", color = Color(0xFF899187), fontSize = 12.sp)
+            Text("AutoLock 0.3.0 · Multi-app protection", color = Color(0xFF899187), fontSize = 11.sp)
+        }
+    }
+}
 
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Usage is stored locally. AutoLock does not read WhatsApp messages or send your usage data anywhere.",
-                color = Color(0xFF899187),
-                fontSize = 12.sp,
-                lineHeight = 18.sp
-            )
-            Text(
-                "AutoLock 0.2.0 · Daily timer and QR unlock",
-                color = Color(0xFF899187),
-                fontSize = 11.sp
-            )
+@Composable
+private fun ProtectedAppCard(app: InstalledApp, onSave: (Int) -> Unit, onLock: () -> Unit) {
+    val context = LocalContext.current
+    var limit by remember(app.packageName) {
+        mutableIntStateOf(UsageStore.appDailyLimitMinutes(context, app.packageName))
+    }
+    val remaining = UsageStore.appRemainingMillis(context, app.packageName)
+    val manuallyLocked = UsageStore.isManuallyLocked(context, app.packageName)
+    val timedOut = remaining <= 0L
+
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202620)), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(app.label, fontWeight = FontWeight.Bold)
+                    Text(
+                        when {
+                            manuallyLocked -> "Locked manually"
+                            timedOut -> "Daily limit reached"
+                            else -> "${UsageStore.formatDuration(remaining)} remaining today"
+                        },
+                        color = if (manuallyLocked || timedOut) Color(0xFFFFB4AB) else Color(0xFFB8F36B),
+                        fontSize = 12.sp
+                    )
+                }
+                Icon(Icons.Outlined.Security, contentDescription = "Protected app")
+            }
+            Text("Daily limit: $limit minutes", color = Color(0xFFADB5AA), fontSize = 12.sp)
+            Slider(value = limit.toFloat(), onValueChange = { limit = it.toInt().coerceIn(15, 480) }, valueRange = 15f..480f, steps = 14)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { onSave(limit) }, modifier = Modifier.weight(1f)) { Text("Save limit") }
+                OutlinedButton(onClick = onLock, modifier = Modifier.weight(1f)) { Text("Lock now") }
+            }
         }
     }
 }

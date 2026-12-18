@@ -31,26 +31,20 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Restore stable debug signing key
+      - name: Restore the existing AutoLock signing key
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: autolock-debug-signing-key-v1
+          fail-on-cache-miss: true
 
-      - name: Ensure stable debug signing key exists
+      - name: Verify signing key is available
         run: |
-          mkdir -p ~/.android
-          if [ ! -f ~/.android/debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore ~/.android/debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
+          test -s ~/.android/debug.keystore || {
+            echo "The saved AutoLock signing key is missing. Refusing to create a different key."
+            exit 1
+          }
+          keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey
 
       - name: Build APK
         run: gradle --no-daemon assembleDebug -PAUTOLOCK_VERSION_CODE=${{ github.run_number }} -PAUTOLOCK_BUILD_NUMBER=${{ github.run_number }}

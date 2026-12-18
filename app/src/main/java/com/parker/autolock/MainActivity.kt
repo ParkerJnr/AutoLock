@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.QrCode
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -69,6 +70,12 @@ class MainActivity : ComponentActivity() {
                 var message by remember { mutableStateOf("") }
                 var pickerOpen by remember { mutableStateOf(false) }
                 var refresh by remember { mutableIntStateOf(0) }
+                var availableUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
+                var updateCheckMessage by remember { mutableStateOf("Checking for updates…") }
+                var updateDownloadId by remember { mutableStateOf<Long?>(null) }
+                var updateProgress by remember { mutableIntStateOf(0) }
+                var updateDownloadComplete by remember { mutableStateOf(false) }
+                var updateDownloadFailed by remember { mutableStateOf(false) }
                 val apps = remember { loadLaunchableApps() }
                 val owner = LocalLifecycleOwner.current
 
@@ -86,6 +93,29 @@ class MainActivity : ComponentActivity() {
                 }
                 LaunchedEffect(Unit) {
                     while (true) {
+                        try {
+                            val found = UpdateManager.checkForUpdate(this@MainActivity)
+                            availableUpdate = found
+                            updateCheckMessage = if (found == null) "You're using the latest version." else "A new version is ready."
+                        } catch (_: Exception) {
+                            updateCheckMessage = "Couldn't check for updates. We'll try again."
+                        }
+                        delay(180_000L)
+                    }
+                }
+                LaunchedEffect(updateDownloadId) {
+                    val id = updateDownloadId ?: return@LaunchedEffect
+                    while (true) {
+                        val progress = UpdateManager.progress(this@MainActivity, id)
+                        updateProgress = progress.percent
+                        updateDownloadComplete = progress.complete
+                        updateDownloadFailed = progress.failed
+                        if (progress.complete || progress.failed) break
+                        delay(600L)
+                    }
+                }
+                LaunchedEffect(Unit) {
+                    while (true) {
                         delay(5_000L)
                         refresh++
                     }
@@ -100,6 +130,23 @@ class MainActivity : ComponentActivity() {
                     qrBitmap = qrBitmap,
                     message = message,
                     refresh = refresh,
+                    updateInfo = availableUpdate,
+                    updateCheckMessage = updateCheckMessage,
+                    updateProgress = updateProgress,
+                    updateDownloading = updateDownloadId != null && !updateDownloadComplete && !updateDownloadFailed,
+                    updateDownloadComplete = updateDownloadComplete,
+                    updateDownloadFailed = updateDownloadFailed,
+                    onDownloadUpdate = {
+                        availableUpdate?.let {
+                            updateDownloadId = UpdateManager.download(this@MainActivity, it)
+                            updateProgress = 0
+                            updateDownloadComplete = false
+                            updateDownloadFailed = false
+                        }
+                    },
+                    onInstallUpdate = {
+                        updateDownloadId?.let { UpdateManager.install(this@MainActivity, it) }
+                    },
                     onPickApps = { pickerOpen = true },
                     onMonitoring = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                     onUsageAccess = { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
@@ -250,6 +297,14 @@ private fun AutoLockThemeContent(
     qrBitmap: Bitmap?,
     message: String,
     refresh: Int,
+    updateInfo: UpdateInfo?,
+    updateCheckMessage: String,
+    updateProgress: Int,
+    updateDownloading: Boolean,
+    updateDownloadComplete: Boolean,
+    updateDownloadFailed: Boolean,
+    onDownloadUpdate: () -> Unit,
+    onInstallUpdate: () -> Unit,
     onPickApps: () -> Unit,
     onMonitoring: () -> Unit,
     onUsageAccess: () -> Unit,
@@ -281,6 +336,17 @@ private fun AutoLockThemeContent(
                     }
                 }
             }
+
+            UpdateCard(
+                updateInfo = updateInfo,
+                checkMessage = updateCheckMessage,
+                progress = updateProgress,
+                downloading = updateDownloading,
+                downloadComplete = updateDownloadComplete,
+                downloadFailed = updateDownloadFailed,
+                onDownload = onDownloadUpdate,
+                onInstall = onInstallUpdate
+            )
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -348,6 +414,76 @@ private fun AutoLockThemeContent(
             if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
             Text("Usage is stored locally. AutoLock does not read messages or send usage data anywhere.", color = Color(0xFF899187), fontSize = 12.sp)
             Text("AutoLock 0.3.0 · Multi-app protection", color = Color(0xFF899187), fontSize = 11.sp)
+        }
+    }
+}
+
+
+@Composable
+private fun UpdateCard(
+    updateInfo: UpdateInfo?,
+    checkMessage: String,
+    progress: Int,
+    downloading: Boolean,
+    downloadComplete: Boolean,
+    downloadFailed: Boolean,
+    onDownload: () -> Unit,
+    onInstall: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (updateInfo != null) Color(0xFF1D2B1B) else MaterialTheme.colorScheme.surface
+        ),
+        shape = RoundedCornerShape(22.dp)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("SOFTWARE UPDATES", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    Text(
+                        if (updateInfo != null) "AutoLock ${updateInfo.versionName} is available"
+                        else "AutoLock updater",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp
+                    )
+                }
+            }
+            Text(
+                if (updateInfo != null) "A newer version is ready. Update to get the latest improvements."
+                else checkMessage,
+                color = Color(0xFFADB5AA),
+                fontSize = 13.sp,
+                lineHeight = 19.sp
+            )
+            if (updateInfo != null) {
+                Text("WHAT'S NEW", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text(updateInfo.notes.take(1200), color = Color(0xFFD7DED3), fontSize = 12.sp, lineHeight = 18.sp)
+            }
+            if (downloading) {
+                LinearProgressIndicator(
+                    progress = { progress / 100f },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text("Downloading update… $progress%", color = Color(0xFFADB5AA), fontSize = 12.sp)
+            } else if (downloadComplete) {
+                Text("Download complete. The update is ready to install.", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                Button(onClick = onInstall, modifier = Modifier.fillMaxWidth()) { Text("Install update") }
+                Text("Android will ask you to confirm the installation.", color = Color(0xFFADB5AA), fontSize = 11.sp)
+            } else if (downloadFailed) {
+                Text("Download failed. Check your connection and try again.", color = Color(0xFFFFB4AB), fontSize = 12.sp)
+                Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) { Text("Retry download") }
+            } else if (updateInfo != null) {
+                Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.SystemUpdate, contentDescription = null)
+                    Text("  Download update")
+                }
+            }
         }
     }
 }

@@ -10,6 +10,7 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
@@ -31,13 +32,17 @@ import com.parker.autolock.data.AnalyticsStore
  */
 class AppMonitorService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
-    private var activePackage: String? = null
+    private var monitorThread: HandlerThread? = null
+    private lateinit var monitorHandler: Handler
+    @Volatile private var activePackage: String? = null
+    private var lastOverlayPackage: String? = null
+    private var lastOverlayLocked: Boolean? = null
     private var lockView: View? = null
     // Prevent the foreground-app poller from recreating the overlay while the dashboard opens.
     @Volatile private var openingDashboard = false
     private lateinit var windowManager: WindowManager
     private lateinit var usageStatsManager: UsageStatsManager
-    private var usageAccessGranted = false
+    @Volatile private var usageAccessGranted = false
     private var lastUsageQueryWallTime = 0L
     private var lastAccountedUptime = 0L
     private var pendingAnalyticsPackage: String? = null
@@ -66,8 +71,8 @@ class AppMonitorService : AccessibilityService() {
             }
 
             accountCurrentUsage(nowUptime)
-            refreshLockOverlay()
-            handler.postDelayed(this, POLL_INTERVAL_MS)
+            updateOverlayIfNeeded()
+            monitorHandler.postDelayed(this, POLL_INTERVAL_MS)
         }
     }
 
@@ -80,8 +85,13 @@ class AppMonitorService : AccessibilityService() {
         lastUsageQueryWallTime = if (usageAccessGranted) now - INITIAL_LOOKBACK_MS else now
         lastAccountedUptime = SystemClock.uptimeMillis()
         activeService = this
-        handler.removeCallbacks(usageTicker)
-        handler.post(usageTicker)
+        monitorThread?.quitSafely()
+        monitorThread = HandlerThread("AutoLock-Monitor").also { thread ->
+            thread.start()
+            monitorHandler = Handler(thread.looper)
+        }
+        monitorHandler.removeCallbacks(usageTicker)
+        monitorHandler.post(usageTicker)
     }
 
     private fun hasUsageAccess(): Boolean {
@@ -168,7 +178,17 @@ class AppMonitorService : AccessibilityService() {
             flushAnalyticsUsage()
             activePackage = normalized
             lastLoggedLockPackage = null
-            refreshLockOverlay()
+            updateOverlayIfNeeded()
+        }
+    }
+
+    private fun updateOverlayIfNeeded() {
+        val packageName = activePackage
+        val locked = packageName != null && UsageStore.isAppLocked(this, packageName)
+        if (packageName != lastOverlayPackage || locked != lastOverlayLocked) {
+            lastOverlayPackage = packageName
+            lastOverlayLocked = locked
+            handler.post { refreshLockOverlay() }
         }
     }
 
@@ -176,28 +196,27 @@ class AppMonitorService : AccessibilityService() {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val packageName = event.packageName?.toString() ?: return
 
-        // Usage Access remains the primary tracker, but accessibility window
-        // events provide an immediate foreground signal when returning to a
-        // protected app. In particular, this clears openingDashboard so a
-        // manually locked app's overlay is shown again without restarting it.
-        if (usageAccessGranted) {
-            if (packageName in UsageStore.protectedApps(this)) {
-                setActivePackage(packageName)
+        // Keep package/usage processing off the main thread. Accessibility
+        // callbacks arrive on the UI thread, so hand the small event to the monitor.
+        monitorHandler.post {
+            // Usage Access remains the primary tracker, with accessibility as fallback.
+            if (usageAccessGranted) {
+                if (packageName in UsageStore.protectedApps(this)) {
+                    setActivePackage(packageName)
+                }
+                return@post
             }
-            return
-        }
 
-        if (packageName == this.packageName) {
-            // Ignore AutoLock's own overlay/window event while a protected app
-            // is still active; it must not suppress that app's lock overlay.
-            if (activePackage == null) {
-                openingDashboard = true
-                removeLockOverlay()
+            if (packageName == this.packageName) {
+                if (activePackage == null) {
+                    openingDashboard = true
+                    handler.post { removeLockOverlay() }
+                }
+                return@post
             }
-            return
-        }
 
-        setActivePackage(packageName)
+            setActivePackage(packageName)
+        }
     }
 
     private fun refreshLockOverlay() {
@@ -266,8 +285,8 @@ class AppMonitorService : AccessibilityService() {
                 if (openingDashboard) return@setOnClickListener
                 openingDashboard = true
                 isEnabled = false
-                setActivePackage(null)
                 removeLockOverlay()
+                monitorHandler.post { setActivePackage(null) }
                 val intent = Intent(this@AppMonitorService, MainActivity::class.java).apply {
                     addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -280,7 +299,7 @@ class AppMonitorService : AccessibilityService() {
                 } catch (_: Exception) {
                     openingDashboard = false
                     isEnabled = true
-                    refreshLockOverlay()
+                    handler.post { refreshLockOverlay() }
                 }
             }
         }
@@ -321,19 +340,28 @@ class AppMonitorService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        handler.removeCallbacks(usageTicker)
-        accountCurrentUsage(SystemClock.uptimeMillis())
-        flushAnalyticsUsage()
-        activePackage = null
+        if (::monitorHandler.isInitialized) {
+            monitorHandler.removeCallbacks(usageTicker)
+            monitorHandler.post {
+                accountCurrentUsage(SystemClock.uptimeMillis())
+                flushAnalyticsUsage()
+                activePackage = null
+                updateOverlayIfNeeded()
+            }
+        }
         openingDashboard = false
-        removeLockOverlay()
+        handler.post { removeLockOverlay() }
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(usageTicker)
-        accountCurrentUsage(SystemClock.uptimeMillis())
-        flushAnalyticsUsage()
-        removeLockOverlay()
+        if (::monitorHandler.isInitialized) {
+            monitorHandler.removeCallbacks(usageTicker)
+            accountCurrentUsage(SystemClock.uptimeMillis())
+            flushAnalyticsUsage()
+        }
+        monitorThread?.quitSafely()
+        monitorThread = null
+        handler.post { removeLockOverlay() }
         if (activeService === this) activeService = null
         super.onDestroy()
     }
@@ -345,7 +373,9 @@ class AppMonitorService : AccessibilityService() {
         @Volatile private var activeService: AppMonitorService? = null
 
         fun refreshActiveOverlay() {
-            activeService?.refreshLockOverlay()
+            activeService?.let { service ->
+                service.handler.post { service.refreshLockOverlay() }
+            }
         }
     }
 }

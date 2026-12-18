@@ -121,7 +121,7 @@ internal fun ActivityScreen(
                     Text("Nothing recorded yet", color = Color.White, fontWeight = FontWeight.SemiBold)
                     Text(
                         "As you use protected apps, AutoLock will add real usage and lock events here. It won't invent earlier history.",
-                        color = Color(0xFFADB5AA),
+                        color = Color(0xFFC5CEC5),
                         fontSize = 13.sp
                     )
                 }
@@ -140,13 +140,13 @@ internal fun ActivityScreen(
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(item.title, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                Text(time, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
+                                Text(time, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
                             }
                             if (!item.packageName.isNullOrBlank()) {
                                 Text(appLabels[item.packageName] ?: item.packageName, color = Color(0xFFD7DED3), fontSize = 12.sp)
                             }
                             if (item.detail.isNotBlank()) {
-                                Text(item.detail, color = Color(0xFFADB5AA), fontSize = 12.sp)
+                                Text(item.detail, color = Color(0xFFC5CEC5), fontSize = 12.sp)
                             }
                         }
                     }
@@ -163,6 +163,6 @@ internal fun PlaceholderTab(title: String, description: String, modifier: Modifi
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text(description, color = Color(0xFFADB5AA), fontSize = 14.sp, lineHeight = 21.sp)
+        Text(description, color = Color(0xFFC5CEC5), fontSize = 14.sp, lineHeight = 21.sp)
     }
 }

@@ -101,6 +101,42 @@ class AnalyticsStore private constructor(context: Context) {
     suspend fun sessionsBetween(fromMillis: Long, untilMillis: Long): List<UsageSessionEntity> =
         dao.sessionsBetween(fromMillis, untilMillis)
 
+    suspend fun clearHistory() {
+        dao.clearUsageSessions()
+        dao.clearActivityEvents()
+    }
+
+    suspend fun exportHistoryCsv(): String {
+        val sessions = dao.allUsageSessions()
+        val events = dao.allActivityEvents()
+        val output = StringBuilder("Type,App,Started,Ended,Duration milliseconds,Local date,Details\\n")
+        fun cell(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
+        val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+        sessions.forEach { row ->
+            output.append(listOf(
+                "USAGE",
+                row.packageName,
+                dateFormat.format(Date(row.startedAtMillis)),
+                row.endedAtMillis?.let { dateFormat.format(Date(it)) } ?: "",
+                row.durationMillis.toString(),
+                row.localDate,
+                ""
+            ).joinToString(",") { cell(it) }).append('\\n')
+        }
+        events.forEach { row ->
+            output.append(listOf(
+                row.eventType,
+                row.packageName.orEmpty(),
+                dateFormat.format(Date(row.timestampMillis)),
+                "",
+                "",
+                localDate(row.timestampMillis),
+                row.reason
+            ).joinToString(",") { cell(it) }).append('\\n')
+        }
+        return output.toString()
+    }
+
     suspend fun finishSession(
         sessionId: Long,
         endedAtMillis: Long,

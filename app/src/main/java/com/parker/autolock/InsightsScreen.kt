@@ -1,6 +1,5 @@
 package com.parker.autolock
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -27,7 +25,6 @@ import androidx.compose.ui.unit.sp
 import com.parker.autolock.data.ActivityEventEntity
 import com.parker.autolock.data.UsageSessionEntity
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -145,8 +142,7 @@ internal fun InsightsScreen(
                         if (appTotals.isEmpty()) {
                             Text("Your protected-app breakdown will appear here after usage is recorded.", color = Color(0xFFADB5AA), fontSize = 13.sp)
                         } else {
-                            items(appTotals.size) { index ->
-                                val app = appTotals[index]
+                            appTotals.forEach { app ->
                                 Row(
                                     Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,

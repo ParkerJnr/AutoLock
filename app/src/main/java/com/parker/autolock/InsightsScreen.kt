@@ -28,6 +28,26 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+
+internal fun insightPeriodBounds(period: String): Pair<Long, Long> {
+    val today = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    val until = today.timeInMillis
+    val from = (today.clone() as Calendar).apply {
+        when (period) {
+            "Yesterday" -> add(Calendar.DAY_OF_MONTH, -1)
+            "7 days" -> add(Calendar.DAY_OF_MONTH, -6)
+            "30 days" -> add(Calendar.DAY_OF_MONTH, -29)
+        }
+    }.timeInMillis
+    val end = if (period == "Yesterday") until else System.currentTimeMillis()
+    return from to end
+}
+
 private data class InsightAppUsage(val packageName: String, val durationMillis: Long)
 
 @Composable

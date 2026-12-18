@@ -95,7 +95,12 @@ object UsageStore {
         prefs(context).contains(KEY_SECRET_HASH)
 
     fun formatDuration(millis: Long): String {
-        val totalMinutes = (millis.coerceAtLeast(0L) / 60_000L)
+        val safeMillis = millis.coerceAtLeast(0L)
+        if (safeMillis < 60_000L) {
+            val seconds = (safeMillis + 999L) / 1_000L
+            return "${seconds}s"
+        }
+        val totalMinutes = safeMillis / 60_000L
         val hours = totalMinutes / 60
         val minutes = totalMinutes % 60
         return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"

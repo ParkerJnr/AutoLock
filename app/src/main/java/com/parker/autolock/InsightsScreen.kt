@@ -113,19 +113,19 @@ internal fun InsightsScreen(
                     Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("MOST & LEAST USED", color = Color.White, fontWeight = FontWeight.SemiBold)
                         if (mostUsed == null) {
-                            Text("App rankings will appear after AutoLock records usage.", color = Color(0xFFADB5AA), fontSize = 13.sp)
+                            Text("App rankings will appear after AutoLock records usage.", color = Color(0xFFC5CEC5), fontSize = 13.sp)
                         } else {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("MOST USED", color = Color(0xFFADB5AA), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text("MOST USED", color = Color(0xFFC5CEC5), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     Text(appLabels[mostUsed.packageName] ?: mostUsed.packageName, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                                    Text(formatInsightDuration(mostUsed.durationMillis), color = Color(0xFFADB5AA), fontSize = 12.sp)
+                                    Text(formatInsightDuration(mostUsed.durationMillis), color = Color(0xFFC5CEC5), fontSize = 12.sp)
                                 }
                                 if (leastUsed != null) {
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text("LEAST USED", color = Color(0xFFADB5AA), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text("LEAST USED", color = Color(0xFFC5CEC5), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                         Text(appLabels[leastUsed.packageName] ?: leastUsed.packageName, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                        Text(formatInsightDuration(leastUsed.durationMillis), color = Color(0xFFADB5AA), fontSize = 12.sp)
+                                        Text(formatInsightDuration(leastUsed.durationMillis), color = Color(0xFFC5CEC5), fontSize = 12.sp)
                                     }
                                 }
                             }
@@ -142,13 +142,13 @@ internal fun InsightsScreen(
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("PEAK USAGE HOURS", color = Color.White, fontWeight = FontWeight.SemiBold)
                         if (hourlyTotals.isEmpty()) {
-                            Text("Hourly patterns will appear when usage is recorded.", color = Color(0xFFADB5AA), fontSize = 13.sp)
+                            Text("Hourly patterns will appear when usage is recorded.", color = Color(0xFFC5CEC5), fontSize = 13.sp)
                         } else {
                             val peak = hourlyTotals.maxOf { it.value }.coerceAtLeast(1L)
                             hourlyTotals.forEach { (hour, duration) ->
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text(String.format(Locale.getDefault(), "%02d:00", hour), color = Color(0xFFD7DED3), fontSize = 11.sp,
+                                    Text(String.format(Locale.getDefault(), "%02d:00", hour), color = Color(0xFFD7DED3), fontSize = 12.sp,
                                         modifier = Modifier.width(48.dp))
                                     androidx.compose.material3.LinearProgressIndicator(
                                         progress = { (duration.toFloat() / peak).coerceIn(0f, 1f) },
@@ -156,7 +156,7 @@ internal fun InsightsScreen(
                                         color = MaterialTheme.colorScheme.primary,
                                         trackColor = Color(0xFF29332C)
                                     )
-                                    Text(formatInsightDuration(duration), color = Color(0xFFADB5AA), fontSize = 11.sp)
+                                    Text(formatInsightDuration(duration), color = Color(0xFFC5CEC5), fontSize = 12.sp)
                                 }
                             }
                         }
@@ -176,7 +176,7 @@ internal fun InsightsScreen(
                             SmallStat("Manual locks", manualLocks.toString())
                             SmallStat("QR unlocks", qrUnlocks.toString())
                         }
-                        Text("Protected apps: $protectedAppCount", color = Color(0xFFADB5AA), fontSize = 12.sp)
+                        Text("Protected apps: $protectedAppCount", color = Color(0xFFC5CEC5), fontSize = 12.sp)
                     }
                 }
             }
@@ -189,7 +189,7 @@ internal fun InsightsScreen(
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("DAILY USAGE", color = Color.White, fontWeight = FontWeight.SemiBold)
                         if (dailyTotals.isEmpty()) {
-                            Text("No usage recorded for this period yet.", color = Color(0xFFADB5AA), fontSize = 13.sp)
+                            Text("No usage recorded for this period yet.", color = Color(0xFFC5CEC5), fontSize = 13.sp)
                         } else {
                             dailyTotals.forEach { (date, duration) ->
                                 val dayLabel = remember(date) {
@@ -224,7 +224,7 @@ internal fun InsightsScreen(
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("APP BREAKDOWN", color = Color.White, fontWeight = FontWeight.SemiBold)
                         if (appTotals.isEmpty()) {
-                            Text("Your protected-app breakdown will appear here after usage is recorded.", color = Color(0xFFADB5AA), fontSize = 13.sp)
+                            Text("Your protected-app breakdown will appear here after usage is recorded.", color = Color(0xFFC5CEC5), fontSize = 13.sp)
                         } else {
                             appTotals.forEach { app ->
                                 Row(
@@ -234,7 +234,7 @@ internal fun InsightsScreen(
                                 ) {
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text(appLabels[app.packageName] ?: app.packageName, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                        Text(app.packageName, color = Color(0xFF899187), fontSize = 10.sp)
+                                        Text(app.packageName, color = Color(0xFFAEB9AE), fontSize = 12.sp)
                                     }
                                     Text(formatInsightDuration(app.durationMillis), color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
@@ -247,7 +247,7 @@ internal fun InsightsScreen(
                 item {
                     Text(
                         "AutoLock starts building your reports from the moment it records activity. Earlier usage is not available to import.",
-                        color = Color(0xFF899187),
+                        color = Color(0xFFAEB9AE),
                         fontSize = 12.sp
                     )
                 }
@@ -260,7 +260,7 @@ internal fun InsightsScreen(
 private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
     Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Color(0xFF111713)), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(label, color = Color(0xFFADB5AA), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(label, color = Color(0xFFC5CEC5), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Text(value, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
         }
     }
@@ -270,7 +270,7 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
 private fun SmallStat(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(value, color = MaterialTheme.colorScheme.primary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = Color(0xFFADB5AA), fontSize = 10.sp)
+        Text(label, color = Color(0xFFC5CEC5), fontSize = 12.sp)
     }
 }
 

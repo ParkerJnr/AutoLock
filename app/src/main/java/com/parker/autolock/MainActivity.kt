@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -283,7 +282,6 @@ private fun AutoLockTheme(content: @Composable () -> Unit) {
             onBackground = Color(0xFFF2F4EF),
             onSurface = Color(0xFFF2F4EF)
         ),
-        typography = Typography(defaultFontFamily = FontFamily.SansSerif),
         content = content
     )
 }

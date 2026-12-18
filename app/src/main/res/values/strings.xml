@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AutoLock</string>
+    <string name="accessibility_service_label">AutoLock app monitor</string>
+    <string name="accessibility_service_description">Detects when the selected app is opened so AutoLock can apply its configured access rules. AutoLock does not collect screen content or transmit accessibility data.</string>
+</resources>

@@ -210,11 +210,13 @@ class AppMonitorService : AccessibilityService() {
         if (packageName != null && UsageStore.isAppLocked(this, packageName)) {
             if (lastLoggedLockPackage != packageName) {
                 val manual = UsageStore.isManuallyLocked(this, packageName)
-                analytics.recordEvent(
-                    eventType = "AUTO_LOCK",
-                    packageName = packageName,
-                    reason = if (manual) "Manual lock activated" else "Daily usage limit reached"
-                )
+                if (!manual) {
+                    analytics.recordEvent(
+                        eventType = "AUTO_LOCK",
+                        packageName = packageName,
+                        reason = "Daily usage limit reached"
+                    )
+                }
                 lastLoggedLockPackage = packageName
             }
             showLockOverlay(packageName)

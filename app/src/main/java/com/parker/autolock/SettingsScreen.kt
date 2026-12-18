@@ -53,68 +53,47 @@ internal fun SettingsScreen(
     var confirmClear by remember { mutableStateOf(false) }
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("PREFERENCES & CONTROL", color = MaterialTheme.colorScheme.primary,
-                fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-            Text("Settings", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text("Manage AutoLock permissions, behaviour and privacy.", color = Color(0xFFADB5AA), fontSize = 13.sp)
-        }
+        Text("Settings", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.4).sp)
 
         SettingsGroup(title = "PROTECTION", icon = {
             Icon(Icons.Outlined.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }) {
             SettingsStatusRow("Accessibility monitoring",
                 if (monitoring) "Enabled" else "Not enabled", monitoring)
-            Text("Allows AutoLock to detect protected apps and show the lock screen.",
-                color = Color(0xFFADB5AA), fontSize = 12.sp)
-            Button(onClick = onOpenMonitoring, modifier = Modifier.fillMaxWidth()) {
+             Button(onClick = onOpenMonitoring, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Outlined.Accessibility, contentDescription = null)
                 Text(if (monitoring) "  Manage accessibility permission" else "  Enable monitoring")
             }
             SettingsStatusRow("Usage Access",
                 if (usageAccess) "Granted" else "Not granted", usageAccess)
-            Text("Improves foreground-app detection and usage-time accuracy.",
-                color = Color(0xFFADB5AA), fontSize = 12.sp)
-            OutlinedButton(onClick = onOpenUsageAccess, modifier = Modifier.fillMaxWidth()) {
+             OutlinedButton(onClick = onOpenUsageAccess, modifier = Modifier.fillMaxWidth()) {
                 Text(if (usageAccess) "Manage Usage Access" else "Grant Usage Access")
             }
         }
 
-        SettingsGroup(title = "BEHAVIOUR", icon = {
-            Icon(Icons.Outlined.Vibration, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        }) {
-            Text("Limit sliders provide haptic feedback while adjusting. Locking and unlocking remain controlled by your per-app limits and universal QR key.",
-                color = Color(0xFFADB5AA), fontSize = 12.sp, lineHeight = 18.sp)
-        }
-
-        SettingsGroup(title = "APPEARANCE", icon = {
+         SettingsGroup(title = "APPEARANCE", icon = {
             Icon(Icons.Outlined.DarkMode, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }) {
             SettingsStatusRow("AMOLED dark interface", "Always on", true)
-            Text("AutoLock uses a black interface with emerald accents to keep the display clean and reduce lighting on OLED screens.",
-                color = Color(0xFFADB5AA), fontSize = 12.sp, lineHeight = 18.sp)
-        }
+         }
 
         SettingsGroup(title = "UPDATES", icon = {
             Icon(Icons.Outlined.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }) {
             SettingsStatusRow("Update checker", "Automatic", true)
-            Text(if (updateAvailable) "A newer version is available. Open Home to review and install it."
-                else updateMessage, color = Color(0xFFADB5AA), fontSize = 12.sp, lineHeight = 18.sp)
+            if (updateAvailable) Text("Update available", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+            else Text(updateMessage, color = Color(0xFFADB5AA), fontSize = 12.sp)
         }
 
         SettingsGroup(title = "ANALYTICS & PRIVACY", icon = {
             Icon(Icons.Outlined.Analytics, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }) {
             SettingsStatusRow("Usage history", "Stored on this device", true)
-            Text("Usage sessions and protection events are stored in AutoLock's local database. No account or cloud analytics are used. AutoLock does not inspect message contents.",
-                color = Color(0xFFADB5AA), fontSize = 12.sp, lineHeight = 18.sp)
-            Text("Analytics history is separate from protected-app selections, daily limits and your QR key.",
-                color = Color(0xFFADB5AA), fontSize = 12.sp, lineHeight = 18.sp)
-            OutlinedButton(onClick = onExportHistory, modifier = Modifier.fillMaxWidth()) {
+             OutlinedButton(onClick = onExportHistory, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Outlined.Analytics, contentDescription = null)
                 Text("  Export history as CSV")
             }
@@ -128,8 +107,7 @@ internal fun SettingsScreen(
         }) {
             Text("AutoLock · Multi-app protection", color = Color.White, fontWeight = FontWeight.SemiBold)
             Text("Version 0.3.0", color = Color(0xFFADB5AA), fontSize = 12.sp)
-            Text("Designed to help you manage time spent in selected apps.", color = Color(0xFFADB5AA), fontSize = 12.sp)
-        }
+         }
     }
     if (confirmClear) {
         AlertDialog(
@@ -160,7 +138,7 @@ private fun SettingsGroup(
         colors = CardDefaults.cardColors(containerColor = Color(0xFF111713)),
         shape = RoundedCornerShape(22.dp)
     ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 icon()
                 Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)

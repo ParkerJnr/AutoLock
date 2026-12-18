@@ -34,6 +34,11 @@ interface AnalyticsDao {
     suspend fun appUsageForDay(packageName: String, localDate: String): Long
 
     @Query(
+        "SELECT * FROM usage_sessions ORDER BY startedAtMillis DESC LIMIT :limit"
+    )
+    suspend fun recentSessions(limit: Int): List<UsageSessionEntity>
+
+    @Query(
         "SELECT * FROM activity_events ORDER BY timestampMillis DESC LIMIT :limit"
     )
     suspend fun recentActivity(limit: Int): List<ActivityEventEntity>

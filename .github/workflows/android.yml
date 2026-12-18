@@ -52,6 +52,14 @@ jobs:
       - name: Prepare release APK
         run: cp app/build/outputs/apk/debug/app-debug.apk AutoLock.apk
 
+      - name: Verify and report APK signing certificate
+        run: |
+          echo "=== Persistent signing key certificate ==="
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA256:'
+          echo "=== APK signing certificate ==="
+          APK_SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APK_SIGNER"
+          "$APK_SIGNER" verify --verbose --print-certs AutoLock.apk
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:

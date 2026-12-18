@@ -73,6 +73,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
+        // Request Samsung's high-refresh display mode when available. Android may
+        // still choose a lower rate for battery, thermal, or system-policy reasons.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            window.attributes = window.attributes.apply { preferredRefreshRate = 120f }
+        }
         setContent {
             AutoLockTheme {
                 var protectedPackages by remember { mutableStateOf(UsageStore.protectedApps(this)) }
@@ -278,7 +283,8 @@ private fun AutoLockTheme(content: @Composable () -> Unit) {
             background = Color(0xFF090B09),
             surface = Color(0xFF151915),
             onBackground = Color(0xFFF2F4EF),
-            onSurface = Color(0xFFF2F4EF)
+            onSurface = Color(0xFFF2F4EF),
+            onSurfaceVariant = Color(0xFFE0E6DF)
         ),
         content = content
     )

@@ -419,9 +419,13 @@ private fun AutoLockThemeContent(
                 protectedAppCount = protectedPackages.size,
                 modifier = Modifier.padding(innerPadding)
             )
-            "Unlock" -> PlaceholderTab(
-                title = "Universal unlock",
-                description = "Your QR key controls remain on the Home screen for now. The dedicated Unlock screen is the next UI step.",
+            "Unlock" -> UniversalUnlockScreen(
+                hasQr = hasQr,
+                qrBitmap = qrBitmap,
+                message = message,
+                onCreateQr = onCreateQr,
+                onPrintQr = onPrintQr,
+                onScanQr = onScanQr,
                 modifier = Modifier.padding(innerPadding)
             )
             "Settings" -> PlaceholderTab(
@@ -488,35 +492,6 @@ private fun AutoLockThemeContent(
                     OutlinedButton(onClick = onUsageAccess, modifier = Modifier.fillMaxWidth()) {
                         Text(if (usageAccess) "Manage Usage Access" else "Grant Usage Access for accurate counting")
                     }
-                }
-            }
-
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("UNIVERSAL QR UNLOCK KEY", fontWeight = FontWeight.Bold)
-                    Text(
-                        if (hasQr) "Your one registered key unlocks every protected app and resets all their daily timers."
-                        else "Create one private QR key. Scanning it later unlocks every protected app at once.",
-                        color = Color(0xFFADB5AA), fontSize = 14.sp, lineHeight = 20.sp
-                    )
-                    Button(onClick = onCreateQr, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Outlined.QrCode, contentDescription = null)
-                        Text("  Create or replace universal QR")
-                    }
-                    if (qrBitmap != null) {
-                        Image(
-                            bitmap = qrBitmap.asImageBitmap(),
-                            contentDescription = "Universal AutoLock QR key",
-                            modifier = Modifier.align(Alignment.CenterHorizontally).size(220.dp)
-                                .background(Color.White, RoundedCornerShape(12.dp)).padding(8.dp)
-                        )
-                        OutlinedButton(onClick = onPrintQr, modifier = Modifier.fillMaxWidth()) { Text("Print QR key") }
-                    }
-                    OutlinedButton(onClick = onScanQr, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Outlined.QrCodeScanner, contentDescription = null)
-                        Text("  Scan QR to unlock all apps")
-                    }
-                    Text("The QR is a reusable physical key. Anyone who copies it can use it. Creating a replacement invalidates the previous print.", color = Color(0xFFADB5AA), fontSize = 12.sp, lineHeight = 18.sp)
                 }
             }
 
@@ -676,3 +651,68 @@ private fun ProtectedAppCard(app: InstalledApp, onSave: (Int) -> Unit, onLock: (
         }
     }
 }
+
+
+@Composable
+private fun UniversalUnlockScreen(
+    hasQr: Boolean,
+    qrBitmap: Bitmap?,
+    message: String,
+    onCreateQr: () -> Unit,
+    onPrintQr: () -> Unit,
+    onScanQr: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("UNIVERSAL ACCESS", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+            Text("Unlock", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text("One reusable key for all your protected apps.", color = Color(0xFFADB5AA), fontSize = 13.sp)
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111713)),
+            shape = RoundedCornerShape(24.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Outlined.QrCode, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("YOUR UNIVERSAL QR KEY", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+                Text(
+                    if (hasQr) "A key is registered on this device. It unlocks all currently locked protected apps and resets their daily timers."
+                    else "No key has been created yet. Create one to unlock all protected apps with a single scan.",
+                    color = Color(0xFFADB5AA), fontSize = 13.sp, lineHeight = 19.sp
+                )
+                if (qrBitmap != null) {
+                    Image(
+                        bitmap = qrBitmap.asImageBitmap(),
+                        contentDescription = "Universal AutoLock QR key",
+                        modifier = Modifier.align(Alignment.CenterHorizontally).size(240.dp)
+                            .background(Color.White, RoundedCornerShape(14.dp)).padding(10.dp)
+                    )
+                    Text("Keep this code private. Anyone with a copy can use it to unlock your protected apps.", color = Color(0xFFADB5AA), fontSize = 12.sp)
+                    OutlinedButton(onClick = onPrintQr, modifier = Modifier.fillMaxWidth()) { Text("Print QR key") }
+                } else {
+                    Text("The QR image is shown here after you create the key. AutoLock stores a verifier, not the displayed secret.", color = Color(0xFF899187), fontSize = 12.sp)
+                }
+                Button(onClick = onCreateQr, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.QrCode, contentDescription = null)
+                    Text(if (hasQr) "  Replace universal key" else "  Create universal key")
+                }
+                OutlinedButton(onClick = onScanQr, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.QrCodeScanner, contentDescription = null)
+                    Text("  Scan QR to unlock all apps")
+                }
+                Text("Replacing the key invalidates the previous QR print. Scanning unlocks apps but does not remove them from your protected list or turn off monitoring.", color = Color(0xFF899187), fontSize = 12.sp, lineHeight = 18.sp)
+            }
+        }
+        if (message.isNotBlank()) {
+            Text(message, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
+        }
+    }
+}
+

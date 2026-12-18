@@ -348,13 +348,16 @@ private fun AutoLockThemeContent(
     var selectedTab by remember { mutableStateOf("Home") }
     val context = LocalContext.current
     var activityItems by remember { mutableStateOf(emptyList<com.parker.autolock.data.ActivityEventEntity>()) }
+    var usageSessions by remember { mutableStateOf(emptyList<com.parker.autolock.data.UsageSessionEntity>()) }
     var activityFilter by remember { mutableStateOf("All") }
 
     LaunchedEffect(selectedTab, refresh) {
         if (selectedTab == "Activity") {
             activityItems = runCatching {
-                AnalyticsStore.getInstance(context).recentActivity(200)
-            }.getOrDefault(emptyList())
+                val analytics = AnalyticsStore.getInstance(context)
+                activityItems = analytics.recentActivity(200)
+                usageSessions = analytics.recentSessions(200)
+            }.onFailure { }.getOrDefault(Unit)
         }
     }
 
@@ -386,6 +389,7 @@ private fun AutoLockThemeContent(
         when (selectedTab) {
             "Activity" -> ActivityScreen(
                 events = activityItems,
+                sessions = usageSessions,
                 filter = activityFilter,
                 onFilterChange = { activityFilter = it },
                 modifier = Modifier.padding(innerPadding)

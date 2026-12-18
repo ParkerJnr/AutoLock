@@ -109,7 +109,7 @@ class AnalyticsStore private constructor(context: Context) {
     suspend fun exportHistoryCsv(): String {
         val sessions = dao.allUsageSessions()
         val events = dao.allActivityEvents()
-        val output = StringBuilder("Type,App,Started,Ended,Duration milliseconds,Local date,Details\\n")
+        val output = StringBuilder("Type,App,Started,Ended,Duration milliseconds,Local date,Details\n")
         fun cell(value: String): String = "\"" + value.replace("\"", "\"\"") + "\""
         val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
         sessions.forEach { row ->

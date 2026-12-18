@@ -28,23 +28,17 @@ The service listens for window changes to identify whether WhatsApp is foregroun
 
 The printed QR is a reusable physical key. Anyone who gets a photo or copy of it can redeem it. Creating a replacement key invalidates the old key on this installation. Keep the print private. The key is stored locally as a hash; there is no cloud recovery.
 
-## Build and release signing
+## Build and temporary signing
 
-Every push to `main` starts the **Build AutoLock APK** workflow. Releases are built as signed release APKs. The same permanent Android release keystore must be used for every version distributed to users. Losing or replacing that keystore prevents in-place updates for existing installations.
+Every push to `main` starts the **Build AutoLock APK** workflow. It builds a debug APK and publishes it as a GitHub Release.
 
-The private keystore is not stored in this repository. GitHub Actions reads these repository secrets:
+GitHub Actions currently reuses a debug signing keystore through its Actions cache. This is a temporary phone-only arrangement, not a permanent production signing system. GitHub may evict caches, and losing the signing key can prevent users from installing updates over an existing copy. Before broad public distribution, replace this with a permanent release keystore stored securely in GitHub Actions secrets and backed up offline.
 
-- `AUTOLOCK_KEYSTORE_BASE64`: the keystore file encoded as one Base64 string.
-- `AUTOLOCK_STORE_PASSWORD`: the keystore password.
-- `AUTOLOCK_KEY_ALIAS`: the key alias inside the keystore.
-- `AUTOLOCK_KEY_PASSWORD`: the key password.
-
-Never commit the keystore, passwords, or their Base64 contents. Keep an encrypted offline backup of the original keystore and its passwords. Do not regenerate it for future builds.
-
-After adding all four secrets in **Settings → Secrets and variables → Actions → New repository secret**, push to `main` or run the workflow manually. The workflow deliberately fails instead of publishing an unsigned or debug-signed release if a required secret is missing.
+Do not publish a build if the signing-key cache has unexpectedly been lost or regenerated after users have installed a previous release. Verify signing continuity before distributing updates.
 
 ## Important limitations
 
+- This is currently a debug-signed build, not a Play Store release.
 - Android/OEM battery management can stop background accessibility services; test behavior on target phones.
 - Usage is tracked while the accessibility service is active and receiving foreground-window events. It is not a tamper-proof parental-control system.
 - A static printed QR can be copied. It is intended as a physical reminder/key, not an uncopyable security token.

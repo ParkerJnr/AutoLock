@@ -34,6 +34,9 @@ checks = {
     "CI runs Python source checks": "verify_native_sources.py" in workflow,
     "existing application ID is preserved": 'applicationId = "com.parker.autolock"' in gradle,
     "existing signing alias is preserved": 'keyAlias = "androiddebugkey"' in gradle,
+    "AutoLock 2.0 version is configured": '"2.0.$autoLockBuildNumber"' in gradle,
+    "BuildConfig version metadata is enabled": "buildConfig = true" in gradle,
+    "GitHub releases use the AutoLock 2.0 tag": "tag_name: v2.0." in workflow,
 }
 failed = [name for name, passed in checks.items() if not passed]
 for name, passed in checks.items():

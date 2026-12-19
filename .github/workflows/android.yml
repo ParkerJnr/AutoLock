@@ -26,11 +26,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK and native toolchain
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android NDK and CMake
-        run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Prepare the preinstalled Android SDK and native toolchain
+        run: |
+          test -n "$ANDROID_HOME" || export ANDROID_HOME="$ANDROID_SDK_ROOT"
+          test -n "$ANDROID_HOME"
+          echo "Using Android SDK at: $ANDROID_HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "cmake;3.22.1"
 
       - name: Verify AutoLock 2.0 native source contracts
         run: python3 tools/verify_native_sources.py

@@ -101,7 +101,7 @@ object UsageStore {
     }
 
     fun isAppLocked(context: Context, packageName: String): Boolean =
-        isManuallyLocked(context, packageName) || appRemainingMillis(context, packageName) <= 0L
+        NativePolicy.isAppLocked(context, packageName)
 
     @Synchronized
     fun createNewQrKey(context: Context): String {

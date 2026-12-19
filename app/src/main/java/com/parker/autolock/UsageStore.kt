@@ -7,6 +7,7 @@ import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.parker.autolock.nativecore.NativePolicy
 
 /**
  * Local-only per-app allowance and shared QR-key storage.

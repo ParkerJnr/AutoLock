@@ -19,6 +19,10 @@ android {
         targetSdk = 35
         versionCode = autoLockVersionCode
         versionName = if (autoLockBuildNumber == "0") "0.3.0" else "0.3.$autoLockBuildNumber"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        externalNativeBuild {
+            cmake { cppFlags += "-std=c++17" }
+        }
     }
 
     signingConfigs {
@@ -60,12 +64,6 @@ android {
         }
     }
 
-    defaultConfig {
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
-        externalNativeBuild {
-            cmake { cppFlags += "-std=c++17" }
-        }
-    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

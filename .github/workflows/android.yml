@@ -37,6 +37,14 @@ jobs:
       - name: Verify AutoLock 2.0 native source contracts
         run: python3 tools/verify_native_sources.py
 
+      - name: Run native policy unit tests
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror \
+            -I app/src/main/cpp \
+            app/src/main/cpp/policy_math.c tests/native_policy_test.c \
+            -o /tmp/autolock-native-policy-test
+          /tmp/autolock-native-policy-test
+
       - name: Set up Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
         with:

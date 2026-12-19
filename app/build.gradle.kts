@@ -11,13 +11,18 @@ val autoLockVersionCode = providers.gradleProperty("AUTOLOCK_VERSION_CODE").orEl
 android {
     namespace = "com.parker.autolock"
     compileSdk = 35
+    ndkVersion = "27.2.12479018"
 
     defaultConfig {
         applicationId = "com.parker.autolock"
         minSdk = 26
         targetSdk = 35
         versionCode = autoLockVersionCode
-        versionName = if (autoLockBuildNumber == "0") "0.3.0" else "0.3.$autoLockBuildNumber"
+        versionName = if (autoLockBuildNumber == "0") "2.0.0" else "2.0.$autoLockBuildNumber"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        externalNativeBuild {
+            cmake { cppFlags += "-std=c++17" }
+        }
     }
 
     signingConfigs {
@@ -47,7 +52,19 @@ android {
         }
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+        prefab = false
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

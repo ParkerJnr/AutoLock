@@ -280,8 +280,8 @@ private fun AutoLockTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = Color(0xFF43D995),
-            background = Color(0xFF090B09),
-            surface = Color(0xFF151915),
+            background = Color(0xFF000000),
+            surface = Color(0xFF0D120F),
             onBackground = Color(0xFFF2F4EF),
             onSurface = Color(0xFFF2F4EF),
             onSurfaceVariant = Color(0xFFE0E6DF)

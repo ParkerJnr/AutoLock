@@ -2,15 +2,15 @@ name: Build AutoLock APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, autolock-2.0-rebuild]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: autolock-release-build
-  cancel-in-progress: true
+  group: autolock-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -25,6 +25,25 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Prepare the preinstalled Android SDK and native toolchain
+        run: |
+          test -n "$ANDROID_HOME" || export ANDROID_HOME="$ANDROID_SDK_ROOT"
+          test -n "$ANDROID_HOME"
+          echo "Using Android SDK at: $ANDROID_HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Verify AutoLock 2.0 native source contracts
+        run: python3 tools/verify_native_sources.py
+
+      - name: Run native policy unit tests
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror \
+            -I app/src/main/cpp \
+            app/src/main/cpp/policy_math.c tests/native_policy_test.c \
+            -o /tmp/autolock-native-policy-test
+          /tmp/autolock-native-policy-test
 
       - name: Set up Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
@@ -61,10 +80,19 @@ jobs:
           test -n "$APK_SIGNER"
           "$APK_SIGNER" verify --verbose --print-certs AutoLock.apk
       - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.3.${{ github.run_number }}
-          name: AutoLock v0.3.${{ github.run_number }}
+          tag_name: v2.0.${{ github.run_number }}
+          name: AutoLock 2.0.${{ github.run_number }}
           generate_release_notes: true
           make_latest: true
           files: AutoLock.apk
+
+      - name: Upload AutoLock 2.0 development APK
+        if: github.ref == 'refs/heads/autolock-2.0-rebuild'
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutoLock-2.0-development
+          path: AutoLock.apk
+          retention-days: 14

@@ -106,7 +106,7 @@ internal fun SettingsScreen(
             Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }) {
             Text("AutoLock · Multi-app protection", color = Color.White, fontWeight = FontWeight.SemiBold)
-            Text("Version 0.3.0", color = Color(0xFFC5CEC5), fontSize = 12.sp)
+            Text("Version ${BuildConfig.VERSION_NAME}", color = Color(0xFFC5CEC5), fontSize = 12.sp)
          }
     }
     if (confirmClear) {
